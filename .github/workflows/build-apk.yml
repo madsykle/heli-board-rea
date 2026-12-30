@@ -71,6 +71,36 @@ jobs:
             echo "::warning::KEYSTORE_BASE64 is not set - skipping the signed release APK."
           fi
 
+      # Publish the test build first so the phone can update while the other variants build.
+      # Labs variant: same code, same signing key, applicationId suffix .labs,
+      # label "HeliBoard Labs". Installs next to the main app, so a build under
+      # test can be tried without touching the daily keyboard.
+      - name: Build signed Labs APK
+        if: env.HAS_KEYSTORE == 'true'
+        env:
+          REA_KEYSTORE_PATH: ${{ github.workspace }}/rea-release.jks
+          REA_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          REA_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          REA_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew assembleLabs --stacktrace
+
+      - name: Verify Labs APK signature
+        if: env.HAS_KEYSTORE == 'true'
+        run: |
+          set -e
+          APK=$(ls app/build/outputs/apk/labs/*.apk)
+          echo "Checking $APK"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$APK"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify "$APK"
+
+      - name: Upload Labs APK
+        if: env.HAS_KEYSTORE == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: heliboard-rea-labs
+          path: app/build/outputs/apk/labs/*.apk
+          if-no-files-found: error
+
       - name: Build debug APK
         run: ./gradlew assembleDebugNoMinify --stacktrace
 
@@ -105,35 +135,6 @@ jobs:
         with:
           name: heliboard-rea-release
           path: app/build/outputs/apk/release/*.apk
-          if-no-files-found: error
-
-      # Labs variant: same code, same signing key, applicationId suffix .labs,
-      # label "HeliBoard Labs". Installs next to the main app, so a build under
-      # test can be tried without touching the daily keyboard.
-      - name: Build signed Labs APK
-        if: env.HAS_KEYSTORE == 'true'
-        env:
-          REA_KEYSTORE_PATH: ${{ github.workspace }}/rea-release.jks
-          REA_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          REA_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          REA_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew assembleLabs --stacktrace
-
-      - name: Verify Labs APK signature
-        if: env.HAS_KEYSTORE == 'true'
-        run: |
-          set -e
-          APK=$(ls app/build/outputs/apk/labs/*.apk)
-          echo "Checking $APK"
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$APK"
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify "$APK"
-
-      - name: Upload Labs APK
-        if: env.HAS_KEYSTORE == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: heliboard-rea-labs
-          path: app/build/outputs/apk/labs/*.apk
           if-no-files-found: error
 
       - name: Upload reports on failure
