@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin
 
+import helium314.keyboard.latin.utils.ToolbarMode
 import kotlin.random.Random
 
 internal enum class StripFeature(val key: String) {
@@ -8,6 +9,12 @@ internal enum class StripFeature(val key: String) {
 
     val bit get() = 1 shl ordinal
 }
+
+/** Null preserves the parent's visibility verbatim, including the inline-suggestion workaround.
+ * On return from a utility panel the refined strip must have exactly one active row. */
+internal fun toolbarOnStripReturn(parentVisible: Boolean, refinedMode: ToolbarMode?): Boolean? =
+    if (!parentVisible || refinedMode == null || refinedMode == ToolbarMode.HIDDEN) null
+    else refinedMode == ToolbarMode.TOOLBAR_KEYS
 
 /** The caller has verified the current composing word at index zero. */
 internal fun showStripRow(

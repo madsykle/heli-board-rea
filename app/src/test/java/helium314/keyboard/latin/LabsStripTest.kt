@@ -3,6 +3,7 @@ package helium314.keyboard.latin
 
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
+import helium314.keyboard.latin.utils.ToolbarMode
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -13,6 +14,25 @@ class LabsStripTest {
     private fun slots(vararg candidates: String, correcting: Boolean = false, roles: Boolean = true,
                       extras: Int = 0) =
         stripSlots(candidates.size, correcting, roles, extras, { candidates[it] }) { candidates[it] == "🙂" }
+
+    @Test
+    fun returningFromClipboardRestoresOneRowEvenOnRepeatedVisits() {
+        for (mode in listOf(ToolbarMode.EXPANDABLE, ToolbarMode.SUGGESTION_STRIP, ToolbarMode.TOOLBAR_KEYS)) {
+            repeat(3) {
+                assertEquals(null, toolbarOnStripReturn(parentVisible = false, refinedMode = mode))
+                val toolbar = checkNotNull(toolbarOnStripReturn(parentVisible = true, refinedMode = mode))
+                assertEquals(mode == ToolbarMode.TOOLBAR_KEYS, toolbar)
+            }
+        }
+    }
+
+    @Test
+    fun hiddenAndUnrefinedStripsKeepParentVisibility() {
+        for (visible in listOf(false, true)) {
+            assertEquals(null, toolbarOnStripReturn(visible, null))
+            assertEquals(null, toolbarOnStripReturn(visible, ToolbarMode.HIDDEN))
+        }
+    }
 
     @Test
     fun correctionPillFollowsTheCellAndClearsOnReuse() {

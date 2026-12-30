@@ -47,6 +47,7 @@ import helium314.keyboard.latin.LabsSuggestionOrder
 import helium314.keyboard.latin.StripFeature
 import helium314.keyboard.latin.showStripRow
 import helium314.keyboard.latin.stripSlots
+import helium314.keyboard.latin.toolbarOnStripReturn
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.SuggestedWords
 import helium314.keyboard.latin.SuggestedWords.SuggestedWordInfo
@@ -461,9 +462,26 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     override fun onVisibilityChanged(view: View, visibility: Int) {
         super.onVisibilityChanged(view, visibility)
-        // workaround for a bug with inline suggestions views that just keep showing up otherwise, https://github.com/HeliBorg/HeliBoard/pull/386
-        if (view === this)
+        if (view !== this) return
+        val mode = if (trailingTools) Settings.getValues().mToolbarMode else null
+        val showTools = toolbarOnStripReturn(visibility == VISIBLE, mode)
+        if (showTools == null) {
+            // Inline suggestions must hide with their parent (upstream issue 386).
             suggestionsStrip.visibility = visibility
+            return
+        }
+
+        // Clipboard and emoji hide the parent without closing the expanded toolbar.
+        // Restore both children and the toggle together, without a disappearing toolbar
+        // drawing over the suggestions during the first frame back.
+        val wrapper = findViewById<LinearLayout>(R.id.suggestions_strip_wrapper)
+        val transition = wrapper.layoutTransition
+        wrapper.layoutTransition = null
+        try {
+            setToolbarVisibility(showTools)
+        } finally {
+            wrapper.layoutTransition = transition
+        }
     }
 
     override fun onDetachedFromWindow() {
@@ -650,7 +668,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             suggestedWords.mWillAutoCorrect, suggestedWords.mIsObsoleteSuggestions, suggestedWords.mInputStyle, suggestedWords.mSequenceNumber
         )
         setSuggestions(newSuggestedWords, direction != 1)
-        suggestionsStrip.isVisible = true
+        if (!trailingTools || !toolbarContainer.isVisible) suggestionsStrip.isVisible = true
 
         // Show the toolbar if no suggestions are left and the "Auto show toolbar" setting is enabled
         if (this.suggestedWords.isEmpty && Settings.getValues().mAutoShowToolbar) {
