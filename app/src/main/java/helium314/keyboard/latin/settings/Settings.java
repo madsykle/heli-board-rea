@@ -27,7 +27,10 @@ import helium314.keyboard.compat.ConfigurationCompatKt;
 import helium314.keyboard.keyboard.KeyboardActionListener;
 import helium314.keyboard.keyboard.internal.PopupKeySpec;
 import helium314.keyboard.latin.AudioAndHapticFeedbackManager;
+import helium314.keyboard.latin.BuildConfig;
 import helium314.keyboard.latin.InputAttributes;
+import helium314.keyboard.latin.LabsStrip;
+import helium314.keyboard.latin.LabsTouchOffset;
 import helium314.keyboard.latin.PunctuationSuggestions;
 import helium314.keyboard.latin.R;
 import helium314.keyboard.latin.RichInputMethodManager;
@@ -224,6 +227,11 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
 
     // preferences that are not used in SettingsValues and thus should not trigger reload when changed
     private static boolean reloadOnChanged(String key) {
+        // A single trial flush may change dozens of counters. None affect SettingsValues.
+        if ("labs".equals(BuildConfig.BUILD_TYPE) && (key.startsWith(LabsTouchOffset.TRIAL_PREFIX)
+                || key.startsWith(LabsStrip.COUNTER_PREFIX))) {
+            return false;
+        }
         return switch (key) {
             case PREF_LAST_SHOWN_EMOJI_CATEGORY_PAGE_ID, PREF_LAST_SHOWN_EMOJI_CATEGORY_ID, PREF_RECENT_EMOJIS,
                  PREF_DONT_SHOW_MISSING_DICTIONARY_DIALOG, PREF_SELECTED_SUBTYPE -> false;

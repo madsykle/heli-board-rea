@@ -61,7 +61,7 @@ final class SuggestionStripLayoutHelper {
     public final int mPadding;
     public final int mDividerWidth;
     public final int mSuggestionsStripHeight;
-    private final int mSuggestionsCountInStrip;
+    final int mSuggestionsCountInStrip;
     public final int mMoreSuggestionsRowHeight;
     private int mMaxMoreSuggestionsRow;
     public final float mMinMoreSuggestionsWidth;
@@ -316,6 +316,41 @@ final class SuggestionStripLayoutHelper {
         stripView.addView(dividerView);
         final LinearLayout.LayoutParams params = (LinearLayout.LayoutParams)dividerView.getLayoutParams();
         params.gravity = Gravity.CENTER;
+    }
+
+    // Labs typing rows only. Every tag remains an index into the original SuggestedWords.
+    void layoutTrial(final Context context, final SuggestedWords words, final ViewGroup strip,
+            final int[] indices, final int overflow, final boolean quote, final boolean equal,
+            final int emojiWidth) {
+        mMoreSuggestionsAvailable = overflow < words.size();
+        final int available = strip.getWidth() - mDividerWidth * (indices.length - 1)
+                - emojiWidth * (indices.length - 3);
+        for (int pos = 0; pos < indices.length; pos++) {
+            final int index = indices[pos];
+            if (pos > 0) {
+                final View divider = mDividerViews.get(pos);
+                divider.setAlpha(index < 0 || indices[pos - 1] < 0 ? 0f : 1f);
+                addDivider(strip, divider);
+            }
+            final TextView view = mWordViews.get(pos);
+            if (index < 0) {
+                view.setTag(null);
+                view.setText(null);
+            } else {
+                view.setTag(index);
+                view.setText(quote && pos == 0 ? "“" + words.getLabel(index) + "”"
+                        : getStyledSuggestedWord(words, index));
+                view.setTextColor(getSuggestionTextColor(words, index));
+                KeyboardTypeface.applyToTextView(view);
+            }
+            final float weight = equal ? 1f / 3f : getSuggestionWeight(pos);
+            final int width = pos >= 3 ? emojiWidth : (int) (available * weight);
+            layoutWord(context, pos, Math.max(0, width - mPadding));
+            if (index >= 0) view.setContentDescription(words.getLabel(index));
+            strip.addView(view);
+            setLayoutWeight(view, pos >= 3 ? 0f : weight, ViewGroup.LayoutParams.MATCH_PARENT);
+            if (pos >= 3) view.getLayoutParams().width = emojiWidth;
+        }
     }
 
     /**

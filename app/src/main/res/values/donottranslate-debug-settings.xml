@@ -71,6 +71,26 @@
     <string name="labs_order_any_hits" translatable="false">Final word in any visible slot</string>
     <string name="labs_order_reset" translatable="false">Reset model order counters</string>
 
+    <string name="labs_strip_title" translatable="false">Suggestion strip trials</string>
+    <string name="labs_strip_hint" translatable="false">iOS 27 Dark · Each switch randomly changes half of eligible fields. Try one at a time. A run starts when typing suggestions appear. A kept pick has no immediate delete within 1.5 s. Hits compare the committed word with the centre and any visible candidate after 1 or 2 letters in model-order evaluation.</string>
+    <string name="labs_strip_roles" translatable="false">Quoted original</string>
+    <string name="labs_strip_roles_hint" translatable="false">Keep the original on the left, the best candidate in the centre and an alternative on the right.</string>
+    <string name="labs_strip_widths" translatable="false">Equal suggestion slots</string>
+    <string name="labs_strip_widths_hint" translatable="false">Use three equal slots and reserve narrower spaces for extra emoji when they fit.</string>
+    <string name="labs_strip_pill" translatable="false">Correction pill</string>
+    <string name="labs_strip_pill_hint" translatable="false">Highlight a pending correction. Count only runs with a visible correction. Reverts use the existing 3 s window.</string>
+    <string name="labs_strip_on" translatable="false">Changed</string>
+    <string name="labs_strip_reset" translatable="false">Reset strip comparisons</string>
+    <string name="labs_touch_correction" translatable="false">Touch offset correction</string>
+    <string name="labs_touch_correction_summary" translatable="false">Randomly adjust letter taps upwards in half of eligible fields. Each field keeps its assignment.</string>
+    <string name="labs_touch_trial" translatable="false">Touch correction A/B</string>
+    <string name="labs_touch_trial_hint" translatable="false">Compare deletes within 1.5 s per 1,000 taps and mean dy after adjustment. Lower deletes and dy close to zero are better. Reverts within 3 s are grouped by the last measured letter of the corrected word.</string>
+    <string name="labs_touch_total" translatable="false">All letter taps</string>
+    <string name="labs_touch_control" translatable="false">Control</string>
+    <string name="labs_touch_corrected" translatable="false">Corrected</string>
+    <string name="labs_touch_fields" translatable="false">%1$d fields with taps</string>
+    <string name="labs_touch_trial_reset" translatable="false">Reset touch correction A/B only</string>
+
     <string name="labs_section_touch_offset" translatable="false">Touch offset (letter taps)</string>
     <string name="labs_touch_offset_hint" translatable="false">Offset from the key centre in px; ± is the standard deviation. Aggregate only.</string>
     <string name="labs_touch_row_top" translatable="false">Top row</string>

@@ -856,6 +856,10 @@ public class LatinIME extends InputMethodService implements
 
     private void onStartInputInternal(EditorInfo editorInfo, boolean restarting) {
         super.onStartInput(editorInfo, restarting);
+        if (!restarting || editorInfo == null) {
+            LabsTouchOffset.INSTANCE.finishField();
+            if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsStrip.INSTANCE.stop();
+        }
 
         RichInputMethodSubtype subtypeForApp = editorInfo == null
             ? null :
@@ -900,6 +904,8 @@ public class LatinIME extends InputMethodService implements
         currentSettingsValues = mSettings.getCurrent(); // settingsValues may have been reloaded
 
         if (editorInfo == null) {
+            LabsTouchOffset.INSTANCE.finishField();
+            if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsStrip.INSTANCE.stop();
             Log.e(TAG, "Null EditorInfo in onStartInputView()");
             if (DebugFlags.DEBUG_ENABLED) {
                 throw new NullPointerException("Null EditorInfo in onStartInputView()");
@@ -910,9 +916,12 @@ public class LatinIME extends InputMethodService implements
         LabsShadowEval.INSTANCE.onFieldChanged(this, currentSettingsValues);
         LabsSuggestionOrder.INSTANCE.onFieldChanged(this, currentSettingsValues, restarting);
         LabsSpaceTrackpad.INSTANCE.onFieldChanged(this);
-        // Labs-only, observe-only: field eligibility for the touch-offset and auto-correct
-        // counters. No preference is read later on the touch path.
-        LabsTouchOffset.INSTANCE.onFieldChanged(this, currentSettingsValues);
+        // Cache eligibility and the touch trial switch before any pointer input.
+        LabsTouchOffset.INSTANCE.onFieldChanged(this, currentSettingsValues, editorInfo);
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) {
+            LabsStrip.INSTANCE.onFieldChanged(this, currentSettingsValues, editorInfo);
+            if (mSuggestionStripView != null) mSuggestionStripView.discardTrialRow();
+        }
         LabsAutoCorrectCounters.INSTANCE.onFieldChanged(this, currentSettingsValues);
         Log.i(TAG, (restarting ? "Res" : "S") +"tarting input. Cursor position = " + editorInfo.initialSelStart + "," + editorInfo.initialSelEnd);
         if (DebugFlags.DEBUG_ENABLED) {
@@ -1052,6 +1061,8 @@ public class LatinIME extends InputMethodService implements
 
     void onFinishInputInternal() {
         super.onFinishInput();
+        LabsTouchOffset.INSTANCE.finishField();
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsStrip.INSTANCE.stop();
         Log.i(TAG, "onFinishInput");
 
         mDictionaryFacilitator.onFinishInput();
@@ -1068,8 +1079,13 @@ public class LatinIME extends InputMethodService implements
         LabsShadowEval.INSTANCE.onKeyboardHidden();
         LabsSuggestionOrder.INSTANCE.onKeyboardHidden();
         LabsSpaceTrackpad.INSTANCE.onKeyboardHidden();
-        LabsTouchOffset.INSTANCE.onKeyboardHidden();
+        // Settle the last correction before flushing the touch counters.
         LabsAutoCorrectCounters.INSTANCE.onKeyboardHidden();
+        LabsTouchOffset.INSTANCE.onKeyboardHidden();
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) {
+            LabsStrip.INSTANCE.hide(this);
+            if (mSuggestionStripView != null) mSuggestionStripView.discardTrialRow();
+        }
         cleanupInternalStateForFinishInput();
     }
 
@@ -1105,6 +1121,8 @@ public class LatinIME extends InputMethodService implements
         if (isInputViewShown()
                 && mInputLogic.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd,
                 composingSpanStart, composingSpanEnd, settingsValues)) {
+            LabsTouchOffset.INSTANCE.interruptTap();
+            if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsStrip.INSTANCE.interrupt();
             // we don't want to update a manually set shift state if selection changed towards one side
             // because this may end the manual shift, which is unwanted in case of shift + arrow keys for changing selection
             // todo: this is not fully implemented yet, and maybe should be behind a setting
@@ -1445,6 +1463,9 @@ public class LatinIME extends InputMethodService implements
     // This method is public for testability of LatinIME, but also in the future it should
     // completely replace #onCodeInput.
     public void onEvent(@NonNull final Event event) {
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) {
+            LabsStrip.INSTANCE.nextKey(event.getKeyCode() == KeyCode.DELETE);
+        }
         if (KeyCode.VOICE_INPUT == event.getKeyCode()) {
             mRichImm.switchToShortcutIme(this);
         }
@@ -1457,6 +1478,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     public void onTextInput(@Nullable String rawText) {
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsStrip.INSTANCE.interrupt();
         if (rawText == null) return;
         // TODO: have the keyboard pass the correct key code when we need it.
         Event event = Event.createSoftwareTextEvent(rawText, KeyCode.MULTIPLE_CODE_POINTS, null);
@@ -1468,6 +1490,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     public void onStartBatchInput() {
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsStrip.INSTANCE.interrupt();
         mInputLogic.onStartBatchInput(mSettings.getCurrent(), mKeyboardSwitcher, mHandler);
         mGestureConsumer.onGestureStarted(mRichImm.getCurrentSubtypeLocale(), mKeyboardSwitcher.getKeyboard());
     }
@@ -1546,8 +1569,12 @@ public class LatinIME extends InputMethodService implements
                 || currentSettingsValues.mInputAttributes.mApplicationSpecifiedCompletionOn
                 // We should clear the contextual strip if there is no suggestion from dictionaries.
                 || noSuggestionsFromDictionaries) {
+            final boolean trialRow = "labs".equals(BuildConfig.BUILD_TYPE)
+                    && LabsStrip.INSTANCE.isActive() && mInputLogic.isComposingWord()
+                    && suggestedWords.mTypedWordInfo != null
+                    && suggestedWords.mTypedWordInfo.getWord().equals(mInputLogic.getTypedWord());
             mSuggestionStripView.setSuggestions(suggestedWords,
-                    mRichImm.getCurrentSubtype().isRtlSubtype());
+                    mRichImm.getCurrentSubtype().isRtlSubtype(), trialRow);
             // Auto hide the toolbar if dictionary suggestions are available
             if (currentSettingsValues.mAutoHideToolbar && !noSuggestionsFromDictionaries) {
                 mSuggestionStripView.setToolbarVisibility(false);

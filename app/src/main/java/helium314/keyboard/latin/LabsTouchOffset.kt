@@ -3,11 +3,13 @@ package helium314.keyboard.latin
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.view.inputmethod.EditorInfo
 import androidx.core.content.edit
 import helium314.keyboard.keyboard.Key
 import helium314.keyboard.keyboard.KeyDetector
 import helium314.keyboard.keyboard.Keyboard
 import helium314.keyboard.latin.common.Constants
+import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.SettingsValues
 import helium314.keyboard.latin.utils.prefs
 import kotlinx.coroutines.CoroutineScope
@@ -20,6 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.lang.ref.WeakReference
 import kotlin.math.sqrt
 
 internal const val TOUCH_BUCKET_COUNT = 9
@@ -84,11 +87,8 @@ internal data class TouchOffsetBucket(
 }
 
 /**
- * Labs-only, observe-only touch-offset measurement.
- *
- * The build type must be `labs`; every entry point returns immediately on other build types, so
- * release behaviour is unchanged. There is no switch: the counters are collected whenever the
- * current field is eligible.
+ * Raw Labs observations continue independently of the opt-in field trial.
+ * Only the trial applies an offset, and only to pointer hit testing on the main keyboard.
  *
  * For every main-keyboard letter tap (not a drag, glide or trackpad gesture) the offset between
  * the touch-down point and the centre of the key that was actually dispatched is accumulated in
@@ -101,6 +101,16 @@ internal data class TouchOffsetBucket(
  */
 object LabsTouchOffset {
     val isLabsBuild: Boolean = BuildConfig.BUILD_TYPE == "labs"
+
+    const val PREF_KEY = "labs_touch_correction"
+    const val TRIAL_PREFIX = "labs_touch_trial_v1_"
+    private val trialKeys = Array(TRIAL_SIZE) { "$TRIAL_PREFIX$it" }
+    private val trial = TouchTrial()
+    private val _results = MutableStateFlow(TouchResults(trial.counts.copyOf()))
+    internal val results: StateFlow<TouchResults> = _results
+    private var trialDirty = false
+    private var trialKeyboard: WeakReference<Keyboard>? = null
+    private var centres = IntArray(0)
 
     private const val FLUSH_INTERVAL_MS = 10_000L
     private const val TOTAL_FIELDS = TOUCH_BUCKET_COUNT * TOUCH_BUCKET_FIELDS
@@ -145,6 +155,8 @@ object LabsTouchOffset {
             if (loaded) return
             val preferences = app.prefs()
             _stats.value = Stats(List(TOTAL_FIELDS) { preferences.getLong(PREF_KEYS[it], 0L) })
+            for (i in trialKeys.indices) trial.counts[i] = preferences.getLong(trialKeys[i], 0L)
+            _results.value = TouchResults(trial.counts.copyOf())
             dirty = false
             loaded = true
         }
@@ -155,31 +167,71 @@ object LabsTouchOffset {
     fun onKeyboardChanged(keyboard: Keyboard?) {
         if (!isLabsBuild) return
         val tops = sortedSetOf<Int>()
+        val rows = sortedSetOf<Int>()
         if (keyboard != null) {
             for (key in keyboard.sortedKeys) {
                 if (key.isSpacer) continue
                 val code = key.code
                 if (code < Constants.CODE_SPACE || !Character.isLetter(code)) continue
                 tops.add(key.y)
+                rows.add(key.y + key.height / 2)
             }
         }
         rowTops = tops.toIntArray()
+        centres = rows.toIntArray()
+        trialKeyboard = keyboard?.takeIf {
+            it.mId.element.isAlphabet && tops.size == 3 && rows.size == 3
+        }?.let { WeakReference(it) }
+        if (trialKeyboard == null) trial.interrupt()
     }
 
     /** Called when a new editor or text field starts. No preference is read on the touch path. */
-    fun onFieldChanged(context: Context, settingsValues: SettingsValues) {
+    fun onFieldChanged(context: Context, settingsValues: SettingsValues, editor: EditorInfo) {
         if (!isLabsBuild) return
         val app = context.applicationContext
         appContext = app
         load(app)
-        fieldEligible = isEligible(settingsValues)
+        val attrs = settingsValues.mInputAttributes
+        fieldEligible = touchFieldEligible(settingsValues.mIncognitoModeEnabled, attrs.mIsPasswordField,
+            attrs.mNoLearning, editor.inputType, editor.imeOptions)
+        trial.start(app.prefs().getBoolean(PREF_KEY, false), fieldEligible)
         startFlushLoop()
+    }
+
+    // View restarts and temporary hides keep the assignment. Only a new input session re-rolls it.
+    fun finishField() {
+        if (!isLabsBuild) return
+        fieldEligible = false
+        trial.finish()
+    }
+
+    fun disableTrial() {
+        if (isLabsBuild) trial.finish()
+    }
+
+    fun interruptTap() {
+        if (isLabsBuild) trial.interrupt()
+    }
+
+    // The toolbar can force incognito without a field restart. getValues() is a cached object.
+    private fun canMeasure(): Boolean {
+        if (!fieldEligible) return false
+        if (!Settings.getValues().mIncognitoModeEnabled) return true
+        trial.interrupt()
+        return false
+    }
+
+    fun correctionPx(keyboard: Keyboard?, y: Int): Int {
+        if (!isLabsBuild || trial.arm != TouchArm.CORRECTED || !canMeasure() ||
+            keyboard == null || keyboard !== trialKeyboard?.get()) return 0
+        return touchCorrectionPx(y, centres)
     }
 
     /** Called when the input view is hidden: write the pending batch now. */
     fun onKeyboardHidden() {
         if (!isLabsBuild) return
         fieldEligible = false
+        trial.interrupt()
         flushJob?.cancel()
         flushJob = null
         ioScope.launch { flushLocked() }
@@ -189,20 +241,23 @@ object LabsTouchOffset {
      * Called once for a dispatched letter tap. This runs on the touch path and only touches
      * memory: no I/O, no model lookup and no preference read.
      */
-    fun onLetterTap(key: Key?, downX: Int, downY: Int, detector: KeyDetector) {
-        if (!isLabsBuild || !fieldEligible || key == null) return
+    fun onLetterTap(key: Key?, downX: Int, downY: Int, detector: KeyDetector, offset: Int, time: Long) {
+        if (!isLabsBuild || !canMeasure() || key == null) return
         val code = key.code
         if (code < Constants.CODE_SPACE || !Character.isLetter(code)) return
         val keyboard = detector.keyboard ?: return
         val centerX = key.x + key.width / 2
         val centerY = key.y + key.height / 2
-        // The detector's coordinates are the ones used for hit testing. On the main keyboard the
-        // vertical correction is 0, so this is the raw view position minus the view padding.
+        // Preserve the raw observer even when the detector applied a trial offset.
         val dx = detector.getTouchX(downX) - centerX
         val dy = detector.getTouchY(downY) - centerY
         val bucket = touchBucketIndex(rowTops, key.y, centerX, keyboard.mOccupiedWidth)
         val base = bucket * TOUCH_BUCKET_FIELDS
         synchronized(this) {
+            if (trial.arm != null && keyboard === trialKeyboard?.get() && key.isEnabled) {
+                trial.tap(bucket, dy - offset, time)
+                trialDirty = true
+            }
             val values = _stats.value.values.toMutableList()
             values[base] = values[base] + 1L
             values[base + 1] = values[base + 1] + dx
@@ -212,6 +267,35 @@ object LabsTouchOffset {
             _stats.value = Stats(values)
             dirty = true
         }
+    }
+
+    fun onDeleteTap(time: Long) {
+        if (!isLabsBuild || trial.arm == null || !canMeasure()) return
+        synchronized(this) {
+            trial.delete(time)
+            trialDirty = true
+        }
+    }
+
+    internal fun onCommit(corrected: Boolean): TouchOutcome? =
+        if (isLabsBuild && trial.arm != null && canMeasure()) trial.commit(corrected) else null
+
+    internal fun onOutcome(outcome: TouchOutcome, reverted: Boolean) {
+        synchronized(this) {
+            trial.settle(outcome, reverted)
+            trialDirty = true
+        }
+    }
+
+    fun resetTrial(context: Context) {
+        if (!isLabsBuild) return
+        load(context)
+        synchronized(this) {
+            trial.reset()
+            trialDirty = true
+            _results.value = TouchResults(trial.counts.copyOf())
+        }
+        ioScope.launch { flushLocked() }
     }
 
     /** Clears the nine buckets and writes zeros. */
@@ -227,13 +311,6 @@ object LabsTouchOffset {
         ioScope.launch { flushLocked(force = true) }
     }
 
-    private fun isEligible(settingsValues: SettingsValues): Boolean {
-        val attributes = settingsValues.mInputAttributes
-        return !settingsValues.mIncognitoModeEnabled &&
-                !attributes.mIsPasswordField &&
-                !attributes.mNoLearning
-    }
-
     private fun startFlushLoop() {
         if (flushJob?.isActive == true) return
         flushJob = ioScope.launch {
@@ -247,22 +324,27 @@ object LabsTouchOffset {
     private suspend fun flushLocked(force: Boolean = false) {
         writeMutex.withLock {
             val context = appContext ?: return
-            val snapshot = synchronized(this) {
-                if (!dirty && !force) {
-                    null
-                } else {
-                    dirty = false
-                    _stats.value
-                }
-            } ?: return
-            persist(context.prefs(), snapshot)
+            val raw: Stats?
+            val experiment: LongArray?
+            synchronized(this) {
+                if (!dirty && !trialDirty && !force) return
+                raw = if (dirty || force) _stats.value else null
+                experiment = if (trialDirty) trial.counts.copyOf() else null
+                if (experiment != null) _results.value = TouchResults(experiment)
+                dirty = false
+                trialDirty = false
+            }
+            persist(context.prefs(), raw, experiment)
         }
     }
 
-    private fun persist(preferences: SharedPreferences, stats: Stats) {
+    private fun persist(preferences: SharedPreferences, raw: Stats?, experiment: LongArray?) {
         preferences.edit {
-            for (index in PREF_KEYS.indices) {
-                putLong(PREF_KEYS[index], stats.values[index])
+            if (raw != null) {
+                for (i in PREF_KEYS.indices) putLong(PREF_KEYS[i], raw.values[i])
+            }
+            if (experiment != null) {
+                for (i in trialKeys.indices) putLong(trialKeys[i], experiment[i])
             }
         }
     }

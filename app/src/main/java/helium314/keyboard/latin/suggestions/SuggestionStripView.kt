@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.content.SharedPreferences.OnSharedPreferenceChangeListener
 import android.content.res.ColorStateList
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -37,6 +38,10 @@ import helium314.keyboard.keyboard.internal.KeyboardIconsSet
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.AudioAndHapticFeedbackManager
 import helium314.keyboard.latin.dictionary.Dictionary
+import helium314.keyboard.latin.LabsStrip
+import helium314.keyboard.latin.LabsSuggestionOrder
+import helium314.keyboard.latin.StripFeature
+import helium314.keyboard.latin.stripSlots
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.SuggestedWords
 import helium314.keyboard.latin.SuggestedWords.SuggestedWordInfo
@@ -271,15 +276,86 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         toolbarExpandKey.scaleX = (if (toolbarVisible) -1f else 1f) * direction
     }
 
-    fun setSuggestions(suggestions: SuggestedWords, isRtlLanguage: Boolean) {
+    private var trialGeneration = -1
+    private var drawnMask = 0
+    private var measured = false
+    private var remapped = false
+    private var pill: GradientDrawable? = null
+
+    @JvmOverloads
+    fun setSuggestions(suggestions: SuggestedWords, isRtlLanguage: Boolean, trialRow: Boolean = false) {
         clear()
         setRtl(isRtlLanguage)
         suggestedWords = suggestions
-        startIndexOfMoreSuggestions = layoutHelper.layoutAndReturnStartIndexOfMoreSuggestions(
+        if (trialRow && LabsStrip.isActive() && !DEBUG_SUGGESTIONS && layoutHelper.mSuggestionsCountInStrip == 3 &&
+            suggestions.mInputStyle == SuggestedWords.INPUT_STYLE_TYPING &&
+            !suggestions.mIsObsoleteSuggestions && !suggestions.isPunctuationSuggestions &&
+            suggestions.size() > 1 && suggestions.getInfo(0) === suggestions.typedWordInfo &&
+            suggestions.getWord(0).isNotEmpty() && suggestions.getWord(1).isNotEmpty()) {
+            trialGeneration = LabsStrip.generation
+            remapped = LabsStrip.applied(StripFeature.ROLES) || LabsStrip.applied(StripFeature.WIDTHS)
+        }
+        startIndexOfMoreSuggestions = if (remapped) {
+            val roles = LabsStrip.applied(StripFeature.ROLES)
+            val equal = LabsStrip.applied(StripFeature.WIDTHS)
+            val emojiWidth = 44.dpToPx(resources)
+            val available = suggestionsStrip.width - 3 * 76.dpToPx(resources) - 2 * layoutHelper.mDividerWidth
+            val extras = if (equal) (available / (emojiWidth + layoutHelper.mDividerWidth)).coerceIn(0, 2) else 0
+            val slots = stripSlots(suggestions.size(), suggestions.mWillAutoCorrect, roles, extras,
+                suggestions::getWord) { suggestions.getInfo(it).isEmoji }
+            layoutHelper.layoutTrial(context, suggestions, suggestionsStrip, slots.indices,
+                slots.overflow, roles, equal, emojiWidth)
+            slots.overflow
+        } else layoutHelper.layoutAndReturnStartIndexOfMoreSuggestions(
             context, suggestedWords, suggestionsStrip, this
         )
+        if (trialGeneration >= 0 && LabsStrip.applied(StripFeature.PILL) && pendingCorrection()) {
+            val capsule = pill ?: GradientDrawable().apply {
+                setColor(0x20FFFFFF)
+                cornerRadius = layoutHelper.mSuggestionsStripHeight.toFloat()
+                pill = this
+            }
+            wordViews[1].overlay.add(capsule)
+        }
         isExternalSuggestionVisible = false
         updateKeys()
+    }
+
+    private fun pendingCorrection() = suggestedWords.mWillAutoCorrect &&
+        wordViews[1].parent === suggestionsStrip && wordViews[1].tag == SuggestedWords.INDEX_OF_AUTO_CORRECTION
+
+    override fun dispatchDraw(canvas: Canvas) {
+        if (trialGeneration >= 0 && !measured && suggestionsStrip.isShown &&
+            suggestionsStrip.width > 0 && trialGeneration == LabsStrip.generation && LabsStrip.isActive()) {
+            var visible = 0
+            for (position in 0..4) {
+                val view = wordViews[position]
+                val index = view.tag as? Int ?: continue
+                if (view.parent === suggestionsStrip && view.isShown && view.width > 0 && view.text.isNotEmpty())
+                    visible = visible or (1 shl index)
+            }
+            if (visible != 0) {
+                val center = wordViews[1]
+                val pending = pendingCorrection()
+                if (pending && LabsStrip.applied(StripFeature.PILL)) {
+                    val inset = 6.dpToPx(resources)
+                    pill?.setBounds(inset, center.height / 8, center.width - inset, center.height * 7 / 8)
+                }
+                measured = true
+                drawnMask = LabsStrip.drawn(pending)
+                LabsSuggestionOrder.onStripDrawn(suggestedWords, visible, center.tag as? Int)
+            }
+        }
+        super.dispatchDraw(canvas)
+    }
+
+    // An input session may end without another setSuggestions call.
+    fun discardTrialRow() {
+        if (trialGeneration >= 0 && (trialGeneration != LabsStrip.generation || !LabsStrip.isActive())) {
+            clear()
+            suggestedWords = SuggestedWords.getEmptyInstance()
+            startIndexOfMoreSuggestions = 0
+        }
     }
 
     fun setExternalSuggestionView(view: View?, addCloseButton: Boolean) {
@@ -321,6 +397,11 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     override fun onSharedPreferenceChanged(prefs: SharedPreferences, key: String?) {
         setToolbarButtonsActivatedStateOnPrefChange(pinnedKeys, key)
         setToolbarButtonsActivatedStateOnPrefChange(toolbar, key)
+        if (trialGeneration >= 0 && (key == Settings.PREF_ALWAYS_INCOGNITO_MODE ||
+                StripFeature.entries.any { it.key == key })) {
+            LabsStrip.stop()
+            setSuggestions(suggestedWords, direction != 1)
+        }
         if (key == Settings.PREF_ALWAYS_INCOGNITO_MODE)
             GlobalScope.launch { delay(10); withContext(Dispatchers.Main) { updateKeys() } }
     }
@@ -374,6 +455,15 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             if (tag >= suggestedWords.size()) {
                 return
             }
+            if (trialGeneration >= 0) {
+                if (trialGeneration != LabsStrip.generation || !LabsStrip.isActive() ||
+                    view.parent !== suggestionsStrip || !measured) return
+                val literal = if (suggestedWords.mWillAutoCorrect) {
+                    tag == 0 || (tag == 2 && suggestedWords.getWord(tag)
+                        .equals(suggestedWords.getWord(0), ignoreCase = true))
+                } else suggestedWords.getWord(tag) == suggestedWords.getWord(0)
+                LabsStrip.pick(drawnMask, literal)
+            }
             val wordInfo = suggestedWords.getInfo(tag)
             listener.pickSuggestionManually(wordInfo)
         }
@@ -415,6 +505,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     @SuppressLint("ClickableViewAccessibility") // no need for View#performClick, we only return false mostly anyway
     private fun onLongClickSuggestion(wordView: TextView): Boolean {
+        if (trialGeneration >= 0 && (trialGeneration != LabsStrip.generation ||
+                !LabsStrip.isActive() || !measured || wordView.tag !is Int)) return true
         var showIcon = true
         if (wordView.tag is Int) {
             val index = wordView.tag as Int
@@ -465,7 +557,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 suggestedWords, startIndexOfMoreSuggestions, moreSuggestionsContainer, layoutHelper, this
         ))
             return false
-        for (i in 0..<startIndexOfMoreSuggestions) {
+        for (i in 0..<min(startIndexOfMoreSuggestions, wordViews.size)) {
             wordViews[i].isPressed = false
         }
         return true
@@ -476,7 +568,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val index = wordView.tag as? Int ?: return
         if (index >= suggestedWords.size()) return
         val info = suggestedWords.getInfo(index)
-        if (info.word != word) return
+        if (!remapped && info.word != word) return
 
         val text = info.mSourceDict.mDictType + ":" + info.mSourceDict.mLocale
         if (isShowingMoreSuggestionPanel) {
@@ -486,7 +578,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     private fun removeSuggestion(wordView: TextView) {
-        val word = wordView.text.toString()
+        val word = if (remapped) {
+            val index = wordView.tag as? Int ?: return
+            suggestedWords.getWord(index)
+        } else wordView.text.toString()
         listener.removeSuggestion(word)
         moreSuggestionsView.dismissPopupKeysPanel()
         // show suggestions, but without the removed word
@@ -511,6 +606,27 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     private fun clear() {
+        if (trialGeneration >= 0) {
+            // A delayed View.performClick must never resolve its tag against the next list.
+            for (i in 0..4) {
+                wordViews[i].cancelPendingInputEvents()
+                wordViews[i].cancelLongPress()
+                if (wordViews[i].parent === suggestionsStrip) {
+                    wordViews[i].isPressed = false
+                    wordViews[i].isEnabled = true
+                    wordViews[i].ellipsize = null
+                    wordViews[i].tag = null
+                    wordViews[i].text = null
+                    wordViews[i].contentDescription = null
+                }
+                dividerViews[i].alpha = 1f
+            }
+            pill?.let { wordViews[1].overlay.remove(it) }
+            trialGeneration = -1
+            measured = false
+            drawnMask = 0
+            remapped = false
+        }
         suggestionsStrip.removeAllViews()
         if (DEBUG_SUGGESTIONS) removeAllDebugInfoViews()
         if (!toolbarContainer.isVisible)

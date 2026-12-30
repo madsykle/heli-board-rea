@@ -6,7 +6,9 @@
 
 package helium314.keyboard.keyboard;
 
+import helium314.keyboard.latin.BuildConfig;
 import helium314.keyboard.latin.LabsKeyBoost;
+import helium314.keyboard.latin.LabsTouchOffset;
 
 /**
  * This class handles key detection.
@@ -60,6 +62,28 @@ public class KeyDetector {
     // TODO: Remove vertical correction.
     public int getTouchY(final int y) {
         return y + mCorrectionY;
+    }
+
+    // Reused by one tracker. No key or coordinates are retained, just the applied offset.
+    static final class PointerHit {
+        int offsetY;
+
+        Key detect(final KeyDetector detector, final int x, final int y) {
+            offsetY = 0;
+            final Key raw = detector.detectHitKey(x, y);
+            if (!"labs".equals(BuildConfig.BUILD_TYPE) || raw == null
+                    || !Character.isLetter(raw.getCode())) return raw;
+            final int touchY = detector.getTouchY(y);
+            final int offset = LabsTouchOffset.INSTANCE.correctionPx(detector.mKeyboard, touchY);
+            if (offset == 0) return raw;
+
+            // A shift must start and end on letters. Only search again across a hitbox edge.
+            final Key shifted = raw.isOnKey(detector.getTouchX(x), touchY - offset)
+                    ? raw : detector.detectHitKey(x, y - offset);
+            if (shifted == null || !Character.isLetter(shifted.getCode())) return raw;
+            offsetY = offset;
+            return shifted;
+        }
     }
 
     public Keyboard getKeyboard() {

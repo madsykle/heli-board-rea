@@ -1,0 +1,156 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.latin
+
+import kotlin.random.Random
+
+internal enum class StripFeature(val key: String) {
+    ROLES("labs_strip_roles"), WIDTHS("labs_strip_widths"), PILL("labs_strip_pill");
+
+    val bit get() = 1 shl ordinal
+}
+
+internal class StripSlots(val indices: IntArray, val overflow: Int)
+
+/** Keep original indices. MoreSuggestions needs the undisplayed tail to be contiguous. */
+internal inline fun stripSlots(
+    size: Int, correcting: Boolean, roles: Boolean, extraCapacity: Int,
+    word: (Int) -> String, emoji: (Int) -> Boolean,
+): StripSlots {
+    val slots = IntArray(3 + extraCapacity) { -1 }
+    if (roles) {
+        // Capitalisation alone can set willAutoCorrect without inserting an override at 2.
+        slots[0] = if (correcting && size > 2 && word(2).equals(word(0), ignoreCase = true)
+            && word(2) != word(1)) 2 else 0
+    }
+    var next = 1
+    var used = 3
+    while (next < size) {
+        val i = next
+        // Never skip the actual correction, even if its label equals the original.
+        if (roles && !(correcting && i == 1) &&
+            (i == slots[0] || word(i) == word(0) || slots.any { it >= 0 && word(it) == word(i) })) {
+            next++
+            continue
+        }
+        val position = when {
+            slots[1] == -1 -> 1
+            slots[0] == -1 -> 0
+            slots[2] == -1 -> 2
+            used < slots.size && emoji(i) -> used++
+            else -> break
+        }
+        slots[position] = i
+        next++
+    }
+    return StripSlots(if (used == slots.size) slots else slots.copyOf(used), next)
+}
+
+internal enum class StripMetric {
+    FIELDS, RUNS, PICKS, DELETES, LITERALS, CORRECTIONS, REVERTS,
+    PREFIX_ONE, CENTER_ONE, ANY_ONE, PREFIX_TWO, CENTER_TWO, ANY_TWO
+}
+
+internal class StripCounts(val values: LongArray = LongArray(StripFeature.entries.size * 2 * StripMetric.entries.size)) {
+    fun base(feature: StripFeature, treatment: Boolean) =
+        (feature.ordinal * 2 + if (treatment) 1 else 0) * StripMetric.entries.size
+
+    fun snapshot() = StripCounts(values.copyOf())
+}
+
+/** Main thread only. No candidate or editor data survives a callback. */
+internal class StripTrial(private val toss: () -> Boolean = { Random.nextBoolean() }) {
+    val counts = StripCounts()
+    var enabled = 0
+        private set
+    var treatment = 0
+        private set
+    private var fields = 0
+    private var runs = 0
+    private var pendingPick = 0
+    private var pickedAt = 0L
+    private var correcting = false
+    private var lastCorrection = 0
+    var dirty = false
+        private set
+
+    fun start(mask: Int) {
+        if (enabled == mask) return
+        finish()
+        enabled = mask
+        for (feature in StripFeature.entries) {
+            if (mask and feature.bit != 0 && toss()) treatment = treatment or feature.bit
+        }
+    }
+
+    fun finish() {
+        interrupt()
+        enabled = 0
+        treatment = 0
+        fields = 0
+    }
+
+    fun interrupt() {
+        endRun()
+        pendingPick = 0
+        lastCorrection = 0
+    }
+
+    fun endRun() {
+        runs = 0
+        correcting = false
+    }
+
+    private fun add(mask: Int, metric: StripMetric) {
+        if (mask == 0) return
+        for (feature in StripFeature.entries) {
+            if (mask and feature.bit == 0) continue
+            val base = counts.base(feature, treatment and feature.bit != 0)
+            counts.values[base + metric.ordinal]++
+        }
+        dirty = true
+    }
+
+    fun saved() { dirty = false }
+
+    fun drawn(pending: Boolean): Int {
+        correcting = pending
+        val mask = if (pending) enabled else enabled and StripFeature.PILL.bit.inv()
+        add(mask and fields.inv(), StripMetric.FIELDS)
+        add(mask and runs.inv(), StripMetric.RUNS)
+        fields = fields or mask
+        runs = runs or mask
+        return mask
+    }
+
+    fun edit() { correcting = false }
+
+    fun pick(mask: Int, literal: Boolean, now: Long) {
+        add(mask, StripMetric.PICKS)
+        if (literal) add(mask, StripMetric.LITERALS)
+        pendingPick = mask
+        pickedAt = now
+    }
+
+    fun nextKey(delete: Boolean, now: Long) {
+        if (delete && now - pickedAt in 0L..1500L) add(pendingPick, StripMetric.DELETES)
+        pendingPick = 0
+    }
+
+    fun commit(replaced: Boolean) {
+        lastCorrection = if (replaced && correcting) runs else 0
+        add(lastCorrection, StripMetric.CORRECTIONS)
+        endRun()
+    }
+
+    fun revert() {
+        add(lastCorrection, StripMetric.REVERTS)
+        lastCorrection = 0
+    }
+
+    fun hit(prefix: Int, center: Boolean, any: Boolean) {
+        val mask = enabled and StripFeature.PILL.bit.inv()
+        add(mask, if (prefix == 1) StripMetric.PREFIX_ONE else StripMetric.PREFIX_TWO)
+        if (center) add(mask, if (prefix == 1) StripMetric.CENTER_ONE else StripMetric.CENTER_TWO)
+        if (any) add(mask, if (prefix == 1) StripMetric.ANY_ONE else StripMetric.ANY_TWO)
+    }
+}

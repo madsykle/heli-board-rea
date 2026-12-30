@@ -105,6 +105,9 @@ object LabsSuggestionOrder {
     private var secondSeen = false
     private var secondReal: String? = null
     private var secondVisible: List<String> = emptyList()
+    // Index masks into the existing evaluation lists. Do not retain a second copy of any words.
+    private var firstDrawn: DrawnSlots? = null
+    private var secondDrawn: DrawnSlots? = null
 
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val writeMutex = Mutex()
@@ -217,12 +220,51 @@ object LabsSuggestionOrder {
             firstSeen = true
             firstReal = first
             firstVisible = visible
+            firstDrawn = null
         } else {
             secondSeen = true
             secondReal = first
             secondVisible = visible
+            secondDrawn = null
         }
     }
+
+    internal fun onStripDrawn(words: SuggestedWords, visible: Int, center: Int?) {
+        if (!fieldActive || !wordValid || currentTyped != words.typedWordInfo?.word) return
+        val prefix = currentTyped.length
+        val captured = when (prefix) {
+            1 -> firstVisible
+            2 -> secondVisible
+            else -> return
+        }
+        if (captured.isEmpty()) return
+        // Mirror realSuggestions' filtering and reject a replaced or mismatched capture.
+        var slot = 0
+        var mask = 0
+        var middle = -1
+        for (i in 1 until words.size()) {
+            val info = words.getInfo(i)
+            if (info.kind == SuggestedWordInfo.KIND_TYPED || info.word.isEmpty()) continue
+            if (captured.getOrNull(slot) != info.word) return
+            if (visible and (1 shl i) != 0) {
+                mask = mask or (1 shl slot)
+                if (i == center) middle = slot
+            }
+            slot++
+        }
+        if (slot != captured.size) return
+        val drawn = DrawnSlots(mask, middle, LabsStrip.generation)
+        if (prefix == 1) firstDrawn = drawn else secondDrawn = drawn
+    }
+
+    private fun countDrawn(prefix: Int, drawn: DrawnSlots?, candidates: List<String>, committed: String) {
+        if (drawn == null || drawn.generation != LabsStrip.generation) return
+        val center = candidates.getOrNull(drawn.center) == committed
+        val any = candidates.indices.any { drawn.mask and (1 shl it) != 0 && candidates[it] == committed }
+        LabsStrip.hit(prefix, center, any)
+    }
+
+    private class DrawnSlots(val mask: Int, val center: Int, val generation: Int)
 
     /** Called after a letter was appended to the composing word. */
     fun onLetterTyped(
@@ -231,6 +273,7 @@ object LabsSuggestionOrder {
         typedWord: String,
         batchMode: Boolean,
     ) {
+        if (isLabsBuild) LabsStrip.edit()
         if (!isLabsBuild || !fieldActive) return
         if (!isEligible(settingsValues)) {
             fieldActive = false
@@ -258,6 +301,7 @@ object LabsSuggestionOrder {
 
     /** A backspace means the word is no longer strictly left to right. */
     fun onBackspace() {
+        if (isLabsBuild) LabsStrip.edit()
         if (!isLabsBuild || !fieldActive) return
         wordValid = false
     }
@@ -265,6 +309,7 @@ object LabsSuggestionOrder {
     /** A cursor reset or a fully deleted word abandons the composing word. */
     fun onWordInvalidated() {
         if (!isLabsBuild) return
+        LabsStrip.endRun()
         clearWord(clearContext = false)
     }
 
@@ -287,6 +332,8 @@ object LabsSuggestionOrder {
         if (validWord) {
             countPrefix(1, firstSeen, firstReal, firstVisible, committedWord)
             countPrefix(2, secondSeen, secondReal, secondVisible, committedWord)
+            countDrawn(1, firstDrawn, firstVisible, committedWord)
+            countDrawn(2, secondDrawn, secondVisible, committedWord)
         }
         // Context keeps the real previous words even when they are capitalized or the word was
         // not typed strictly left to right. The model stores lowercase vocabulary.
@@ -478,6 +525,8 @@ object LabsSuggestionOrder {
     }
 
     private fun resetCaptures() {
+        firstDrawn = null
+        secondDrawn = null
         firstSeen = false
         firstReal = null
         firstVisible = emptyList()

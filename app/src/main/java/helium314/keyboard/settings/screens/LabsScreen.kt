@@ -6,7 +6,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -28,11 +30,18 @@ import helium314.keyboard.latin.LabsShadowEval
 import helium314.keyboard.latin.LabsShadowEval.Metric
 import helium314.keyboard.latin.LabsShadowEval.ModelStatus
 import helium314.keyboard.latin.LabsSpaceTrackpad
+import helium314.keyboard.latin.LabsStrip
 import helium314.keyboard.latin.LabsSuggestionOrder
 import helium314.keyboard.latin.LabsSuggestionOrder.Metric as OrderMetric
 import helium314.keyboard.latin.LabsTouchOffset
 import helium314.keyboard.latin.R
+import helium314.keyboard.latin.StripCounts
+import helium314.keyboard.latin.StripFeature
+import helium314.keyboard.latin.StripMetric
+import helium314.keyboard.latin.TouchArm
+import helium314.keyboard.latin.TouchMetrics
 import helium314.keyboard.latin.TouchOffsetBucket
+import helium314.keyboard.latin.TouchResults
 import helium314.keyboard.settings.Setting
 import helium314.keyboard.settings.SearchSettingsScreen
 import helium314.keyboard.settings.preferences.ListPreference
@@ -55,6 +64,8 @@ fun LabsScreen(
     val stats by LabsKeyBoost.stats.collectAsState()
     val shadowStats by LabsShadowEval.stats.collectAsState()
     val orderStats by LabsSuggestionOrder.stats.collectAsState()
+    val strip by LabsStrip.results.collectAsState()
+    val trial by LabsTouchOffset.results.collectAsState()
     val touchStats by LabsTouchOffset.stats.collectAsState()
     val autoCorrectStats by LabsAutoCorrectCounters.stats.collectAsState()
     val modelStatus by LabsShadowEval.status.collectAsState()
@@ -89,6 +100,7 @@ fun LabsScreen(
         LabsSuggestionOrder.load(ctx)
         LabsSpaceTrackpad.load(ctx)
         LabsTouchOffset.load(ctx)
+        LabsStrip.load(ctx)
         LabsAutoCorrectCounters.load(ctx)
     }
     SearchSettingsScreen(
@@ -114,6 +126,36 @@ fun LabsScreen(
                     description = stringResource(R.string.labs_space_trackpad_summary),
                     onCheckedChange = { LabsSpaceTrackpad.load(ctx, force = true) }
                 )
+            }
+            item {
+                SwitchPreference(
+                    name = stringResource(R.string.labs_touch_correction),
+                    key = LabsTouchOffset.PREF_KEY,
+                    default = false,
+                    description = stringResource(R.string.labs_touch_correction_summary),
+                    onCheckedChange = { if (!it) LabsTouchOffset.disableTrial() }
+                )
+            }
+            item { PreferenceCategory(stringResource(R.string.labs_strip_title)) }
+            item {
+                Text(stringResource(R.string.labs_strip_hint), Modifier.padding(horizontal = 12.dp),
+                    style = MaterialTheme.typography.bodyMedium)
+            }
+            for (feature in StripFeature.entries) {
+                item {
+                    val (title, summary) = when (feature) {
+                        StripFeature.ROLES -> R.string.labs_strip_roles to R.string.labs_strip_roles_hint
+                        StripFeature.WIDTHS -> R.string.labs_strip_widths to R.string.labs_strip_widths_hint
+                        StripFeature.PILL -> R.string.labs_strip_pill to R.string.labs_strip_pill_hint
+                    }
+                    SwitchPreference(name = stringResource(title), key = feature.key, default = false,
+                        description = stringResource(summary), onCheckedChange = { LabsStrip.stop() })
+                    StripComparison(feature, strip)
+                }
+            }
+            item {
+                Preference(name = stringResource(R.string.labs_strip_reset),
+                    onClick = { LabsStrip.reset(ctx) })
             }
             item { PreferenceCategory(stringResource(R.string.labs_section_counters)) }
             item { CounterPreference(R.string.labs_counter_total_taps, stats.totalTaps) }
@@ -265,13 +307,6 @@ fun LabsScreen(
                 )
             }
 
-            item { PreferenceCategory(stringResource(R.string.labs_section_touch_offset)) }
-            item {
-                Preference(
-                    name = stringResource(R.string.labs_touch_offset_hint),
-                    onClick = {}
-                )
-            }
             val touchRows = intArrayOf(
                 R.string.labs_touch_row_top,
                 R.string.labs_touch_row_middle,
@@ -282,6 +317,39 @@ fun LabsScreen(
                 R.string.labs_touch_col_center,
                 R.string.labs_touch_col_right,
             )
+            item { PreferenceCategory(stringResource(R.string.labs_touch_trial)) }
+            item {
+                Text(
+                    text = stringResource(R.string.labs_touch_trial_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+            }
+            item { TouchComparison(stringResource(R.string.labs_touch_total), trial) }
+            for (row in 0..2) {
+                for (column in 0..2) {
+                    item {
+                        TouchComparison(
+                            stringResource(touchRows[row]) + " · " + stringResource(touchColumns[column]),
+                            trial, row * 3 + column
+                        )
+                    }
+                }
+            }
+            item {
+                Preference(
+                    name = stringResource(R.string.labs_touch_trial_reset),
+                    onClick = { LabsTouchOffset.resetTrial(ctx) }
+                )
+            }
+
+            item { PreferenceCategory(stringResource(R.string.labs_section_touch_offset)) }
+            item {
+                Preference(
+                    name = stringResource(R.string.labs_touch_offset_hint),
+                    onClick = {}
+                )
+            }
             for (row in 0..2) {
                 for (column in 0..2) {
                     item {
@@ -366,6 +434,91 @@ private fun OrderStatsGroup(
         HitPreference(R.string.labs_order_first_hits, firstHits, words)
         HitPreference(R.string.labs_order_any_hits, anyHits, words)
     }
+}
+
+@Composable
+private fun StripComparison(feature: StripFeature, counts: StripCounts) {
+    val pill = feature == StripFeature.PILL
+    fun count(on: Boolean, metric: StripMetric) = counts.values[counts.base(feature, on) + metric.ordinal]
+    fun rate(n: Long, total: Long) = if (total == 0L) "—" else String.format(Locale.US, "%.1f%%", n * 100.0 / total)
+    fun primary(on: Boolean): Double? {
+        val runs = count(on, StripMetric.RUNS)
+        if (runs == 0L) return null
+        val n = if (pill) count(on, StripMetric.REVERTS) else
+            count(on, StripMetric.PICKS) - count(on, StripMetric.DELETES)
+        return n * 100.0 / runs
+    }
+    Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+        val control = primary(false)
+        val changed = primary(true)
+        val delta = if (control == null || changed == null) "—" else
+            String.format(Locale.US, "%+.1f", changed - control)
+        Text((if (pill) "Reverts" else "Kept picks") + " per 100 runs · Δ $delta",
+            style = MaterialTheme.typography.titleSmall)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (on in listOf(false, true)) {
+                fun n(metric: StripMetric) = count(on, metric)
+                val runs = n(StripMetric.RUNS)
+                val picks = n(StripMetric.PICKS)
+                val deletes = n(StripMetric.DELETES)
+                val reverts = n(StripMetric.REVERTS)
+                val corrections = n(StripMetric.CORRECTIONS)
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(if (on) R.string.labs_strip_on else R.string.labs_touch_control),
+                        color = MaterialTheme.colorScheme.secondary)
+                    Text(buildString {
+                        append("${n(StripMetric.FIELDS)} fields · $runs runs")
+                        if (runs == 0L) return@buildString
+                        append("\n$picks picks · ${n(StripMetric.LITERALS)} literal")
+                        append("\n$deletes deletes · ${rate(deletes, picks)}")
+                        if (pill) {
+                            append("\n$corrections corrections")
+                            append("\n$reverts reverts · ${rate(reverts, runs)} of runs")
+                        } else {
+                            append("\nKept · ${rate(picks - deletes, runs)} of runs")
+                            fun hits(prefix: Int, total: Long, center: Long, any: Long) {
+                                append("\n$prefix · $total · ${rate(center, total)} / ${rate(any, total)}")
+                            }
+                            hits(1, n(StripMetric.PREFIX_ONE), n(StripMetric.CENTER_ONE), n(StripMetric.ANY_ONE))
+                            hits(2, n(StripMetric.PREFIX_TWO), n(StripMetric.CENTER_TWO), n(StripMetric.ANY_TWO))
+                        }
+                    }, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TouchComparison(name: String, results: TouchResults, bucket: Int? = null) {
+    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Text(name, style = MaterialTheme.typography.titleSmall)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (arm in TouchArm.entries) {
+                val title = if (arm == TouchArm.CONTROL) R.string.labs_touch_control
+                    else R.string.labs_touch_corrected
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(title), color = MaterialTheme.colorScheme.secondary)
+                    if (bucket == null) {
+                        Text(stringResource(R.string.labs_touch_fields, results.fields(arm)),
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(trialText(results.metrics(arm, bucket)), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+private fun trialText(m: TouchMetrics): String {
+    if (m.taps == 0L) return "0 taps"
+    val reverts = if (m.corrections == 0L) "—" else
+        String.format(Locale.US, "%.1f%%", m.reverts * 100.0 / m.corrections)
+    return String.format(
+        Locale.US, "%d taps · dy %+.1f px\n%d deletes · %.1f/1k\n%d/%d reverted · %s",
+        m.taps, m.sumDy.toDouble() / m.taps, m.deletes, m.deletes * 1000.0 / m.taps,
+        m.reverts, m.corrections, reverts
+    )
 }
 
 @Composable

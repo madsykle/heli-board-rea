@@ -186,8 +186,11 @@ object LabsAutoCorrectCounters {
             clearContext()
             return
         }
-        if (isAutoCorrectEvent(commitType, typedWord, committedWord, separatorCommit)) {
-            startPending(typedWord, committedWord)
+        val corrected = isAutoCorrectEvent(commitType, typedWord, committedWord, separatorCommit)
+        LabsStrip.commit(corrected)
+        val touch = LabsTouchOffset.onCommit(corrected)
+        if (corrected) {
+            startPending(typedWord, committedWord, touch)
         } else {
             // A normal commit makes the previous auto-correction no longer the last composed
             // word, so it can no longer be reverted; settle it as kept now.
@@ -207,6 +210,7 @@ object LabsAutoCorrectCounters {
             pending = null
             timeoutJob?.cancel()
             timeoutJob = null
+            LabsStrip.revert()
             finalizeLocked(event, reverted = true)
         }
     }
@@ -230,10 +234,11 @@ object LabsAutoCorrectCounters {
         ioScope.launch { flushLocked(force = true) }
     }
 
-    private fun startPending(typedWord: String, committedWord: String) {
+    private fun startPending(typedWord: String, committedWord: String, touch: TouchOutcome?) {
         val context = previousWords.toList()
         val model = LabsShadowEval.modelForOpinion()
         val event = Pending(
+            touch = touch,
             committed = committedWord,
             context = context,
             startedAt = SystemClock.uptimeMillis(),
@@ -282,6 +287,8 @@ object LabsAutoCorrectCounters {
         if (event.finalized) return
         event.finalized = true
         event.reverted = reverted
+        // Independent of model availability, opinion latency and the currently focused field.
+        event.touch?.let { LabsTouchOffset.onOutcome(it, reverted) }
         countIfReadyLocked(event)
     }
 
@@ -383,6 +390,7 @@ object LabsAutoCorrectCounters {
     }
 
     private class Pending(
+        val touch: TouchOutcome?,
         val committed: String,
         val context: List<String>,
         val startedAt: Long,

@@ -130,6 +130,9 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
 
     // The position and time at which first down event occurred.
     private long mDownTime;
+    // Per pointer, so a second finger cannot change the offset used to measure the first.
+    private int mDownOffsetY;
+    private final KeyDetector.PointerHit mPointerHit = new KeyDetector.PointerHit();
     @NonNull
     private final int[] mDownCoordinates = CoordinateUtils.newInstance();
     private long mUpTime;
@@ -439,7 +442,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     }
 
     public Key getKeyOn(final int x, final int y) {
-        return mKeyDetector.detectHitKey(x, y);
+        return mPointerHit.detect(mKeyDetector, x, y);
     }
 
     private void setReleasedKeyGraphics(@Nullable final Key key, final boolean withAnimation) {
@@ -534,13 +537,14 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         CoordinateUtils.set(mDownCoordinates, x, y);
         mBogusMoveEventDetector.onDownKey();
         final Key plainKey = onMoveKeyInternal(x, y);
+        mDownOffsetY = mPointerHit.offsetY;
         Key key = plainKey;
         mBoostedKeyAtDown = null;
         mTargetPresentAtDown = LabsKeyBoost.INSTANCE.isActive();
         if (mTargetPresentAtDown) {
             // Labs-only: the boost is evaluated at touch-down and never on a move, so drags and
             // gestures keep the normal resolution.
-            final Key boostedKey = mKeyDetector.detectHitKey(x, y, true);
+            final Key boostedKey = mKeyDetector.detectHitKey(x, y - mDownOffsetY, true);
             if (boostedKey != null && boostedKey != plainKey) {
                 mBoostedKeyAtDown = boostedKey;
                 key = boostedKey;
@@ -557,7 +561,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         mBogusMoveEventDetector.onMoveKey(getDistance(x, y, mLastX, mLastY));
         mLastX = x;
         mLastY = y;
-        return mKeyDetector.detectHitKey(x, y);
+        return getKeyOn(x, y);
     }
 
     private Key onMoveKey(final int x, final int y) {
@@ -582,6 +586,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     // Implements {@link BatchInputArbiterListener}.
     @Override
     public void onStartBatchInput() {
+        LabsTouchOffset.INSTANCE.interruptTap();
         if (DEBUG_LISTENER) {
             Log.d(TAG, String.format(Locale.US, "[%d] onStartBatchInput", mPointerId));
         }
@@ -1157,6 +1162,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             mTouchpadHandler.disableTouchpadMode();
 
             if (mInHorizontalSwipe || mInVerticalSwipe) {
+                LabsTouchOffset.INSTANCE.interruptTap();
                 mInHorizontalSwipe = false;
                 mInVerticalSwipe = false;
                 sListener.onEndSpaceSwipe();
@@ -1183,14 +1189,21 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 && (currentKey.getCode() == currentRepeatingKeyCode) && !isInDraggingFinger) {
             return;
         }
-        // Labs-only, observe-only: measure the offset of a plain letter tap. Dragging-finger
-        // selection and sliding input are not taps, and gestures, trackpad and popup panels have
-        // already returned above.
-        if (!isInDraggingFinger && !isInSlidingKeyInput) {
-            LabsTouchOffset.INSTANCE.onLetterTap(
-                    currentKey, mDownCoordinates[0], mDownCoordinates[1], mKeyDetector);
+        final boolean plainTap = !isInDraggingFinger && !isInSlidingKeyInput;
+        if (plainTap) {
+            LabsTouchOffset.INSTANCE.onLetterTap(currentKey, mDownCoordinates[0],
+                    mDownCoordinates[1], mKeyDetector, mDownOffsetY, eventTime);
+            if (currentKey != null && currentKey.isEnabled() && currentKey.getCode() == KeyCode.DELETE) {
+                LabsTouchOffset.INSTANCE.onDeleteTap(eventTime);
+            }
+        } else {
+            LabsTouchOffset.INSTANCE.interruptTap();
         }
         detectAndSendKey(currentKey, mKeyX, mKeyY, eventTime);
+        // A separator may commit a correction synchronously. Let it claim the last tap first.
+        if (currentKey != null && !Character.isLetter(currentKey.getCode())) {
+            LabsTouchOffset.INSTANCE.interruptTap();
+        }
         if (isInSlidingKeyInput) {
             callListenerOnFinishSlidingInput();
         }
@@ -1237,6 +1250,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             return;
         }
         final int code = key.getCode();
+        LabsTouchOffset.INSTANCE.interruptTap();
         // Labs-only: a still finger on a popup-free space key starts the cursor trackpad instead
         // of the input-method picker. The key stays tracked so release can restore everything.
         if (code == Constants.CODE_SPACE && LabsSpaceTrackpad.INSTANCE.isEnabled()
@@ -1330,7 +1344,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         }
         // Here curKey points to the different key from newKey.
         final int keyHysteresisDistanceSquared = mKeyDetector.getKeyHysteresisDistanceSquared(mIsInSlidingKeyInput);
-        final int distanceFromKeyEdgeSquared = curKey.squaredDistanceToEdge(x, y);
+        final int distanceFromKeyEdgeSquared = curKey.squaredDistanceToEdge(x, y - mPointerHit.offsetY);
         if (distanceFromKeyEdgeSquared >= keyHysteresisDistanceSquared) {
             if (DEBUG_MODE) {
                 final float distanceToEdgeRatio = (float)Math.sqrt(distanceFromKeyEdgeSquared) / mKeyboard.mMostCommonKeyWidth;
@@ -1451,6 +1465,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             mCurrentRepeatingKeyCode = Constants.NOT_A_CODE;
             return;
         }
+        LabsTouchOffset.INSTANCE.interruptTap();
         mCurrentRepeatingKeyCode = code;
         if (mKeySwipeAllowed) {
             mKeySwipeAllowed = false;
