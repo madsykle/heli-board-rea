@@ -9,6 +9,17 @@ internal enum class StripFeature(val key: String) {
     val bit get() = 1 shl ordinal
 }
 
+/** The caller has verified the current composing word at index zero. */
+internal fun showStripRow(
+    typing: Boolean, obsolete: Boolean, hasCandidate: Boolean, correcting: Boolean,
+    quote: Boolean, comparing: Boolean,
+): Boolean {
+    if (typing && !obsolete && hasCandidate) return true
+    // retrieveOlderSuggestions keeps the literal current even when completions are stale.
+    // Preserve the original comparison population and never highlight a stale correction.
+    return quote && !comparing && !correcting && (typing || obsolete)
+}
+
 internal class StripSlots(val indices: IntArray, val overflow: Int)
 
 /** Keep original indices. MoreSuggestions needs the undisplayed tail to be contiguous. */
@@ -50,7 +61,11 @@ internal enum class StripMetric {
     PREFIX_ONE, CENTER_ONE, ANY_ONE, PREFIX_TWO, CENTER_TWO, ANY_TWO
 }
 
-internal class StripCounts(val values: LongArray = LongArray(StripFeature.entries.size * 2 * StripMetric.entries.size)) {
+// Append the always-on counters after the original comparison data so its indices stay stable.
+private val comparisonSize = StripFeature.entries.size * 2 * StripMetric.entries.size
+internal class StripCounts(val values: LongArray = LongArray(comparisonSize + StripFeature.entries.size)) {
+    fun alwaysOnRuns(feature: StripFeature) = values[comparisonSize + feature.ordinal]
+
     fun base(feature: StripFeature, treatment: Boolean) =
         (feature.ordinal * 2 + if (treatment) 1 else 0) * StripMetric.entries.size
 
@@ -64,6 +79,8 @@ internal class StripTrial(private val toss: () -> Boolean = { Random.nextBoolean
         private set
     var treatment = 0
         private set
+    var comparing = false
+        private set
     private var fields = 0
     private var runs = 0
     private var pendingPick = 0
@@ -73,10 +90,16 @@ internal class StripTrial(private val toss: () -> Boolean = { Random.nextBoolean
     var dirty = false
         private set
 
-    fun start(mask: Int) {
-        if (enabled == mask) return
+    fun start(mask: Int, compare: Boolean = false) {
+        if (enabled == mask && comparing == compare) return
         finish()
+        if (mask == 0) return
         enabled = mask
+        comparing = compare
+        if (!compare) {
+            treatment = mask
+            return
+        }
         for (feature in StripFeature.entries) {
             if (mask and feature.bit != 0 && toss()) treatment = treatment or feature.bit
         }
@@ -86,6 +109,7 @@ internal class StripTrial(private val toss: () -> Boolean = { Random.nextBoolean
         interrupt()
         enabled = 0
         treatment = 0
+        comparing = false
         fields = 0
     }
 
@@ -101,11 +125,12 @@ internal class StripTrial(private val toss: () -> Boolean = { Random.nextBoolean
     }
 
     private fun add(mask: Int, metric: StripMetric) {
-        if (mask == 0) return
+        if (mask == 0 || (!comparing && metric != StripMetric.RUNS)) return
         for (feature in StripFeature.entries) {
             if (mask and feature.bit == 0) continue
-            val base = counts.base(feature, treatment and feature.bit != 0)
-            counts.values[base + metric.ordinal]++
+            val index = if (comparing) counts.base(feature, treatment and feature.bit != 0) + metric.ordinal
+                else comparisonSize + feature.ordinal
+            counts.values[index]++
         }
         dirty = true
     }

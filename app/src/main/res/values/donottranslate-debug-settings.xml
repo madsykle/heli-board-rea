@@ -71,8 +71,12 @@
     <string name="labs_order_any_hits" translatable="false">Final word in any visible slot</string>
     <string name="labs_order_reset" translatable="false">Reset model order counters</string>
 
-    <string name="labs_strip_title" translatable="false">Suggestion strip trials</string>
-    <string name="labs_strip_hint" translatable="false">iOS 27 Dark · Each switch randomly changes half of eligible fields. Try one at a time. A run starts when typing suggestions appear. A kept pick has no immediate delete within 1.5 s. Hits compare the committed word with the centre and any visible candidate after 1 or 2 letters in model-order evaluation.</string>
+    <string name="labs_strip_title" translatable="false">Suggestion strip</string>
+    <string name="labs_strip_hint" translatable="false">iOS 27 Dark · Enabled features work together in every eligible typing field. A correction pill appears only when a correction is pending.</string>
+    <string name="labs_strip_metrics" translatable="false">Try one switch at a time. A kept pick has no immediate delete within 1.5 s. Hits compare the committed word with the centre and any visible candidate after 1 or 2 letters in model-order evaluation.</string>
+    <string name="labs_strip_compare" translatable="false">A/B comparison</string>
+    <string name="labs_strip_compare_hint" translatable="false">Randomly apply each enabled feature in half of eligible fields. Leave off for everyday use. Only comparison sessions affect A/B results.</string>
+    <string name="labs_strip_shown" translatable="false">Shown in %1$d typing runs outside A/B</string>
     <string name="labs_strip_roles" translatable="false">Quoted original</string>
     <string name="labs_strip_roles_hint" translatable="false">Keep the original on the left, the best candidate in the centre and an alternative on the right.</string>
     <string name="labs_strip_widths" translatable="false">Equal suggestion slots</string>
@@ -80,7 +84,7 @@
     <string name="labs_strip_pill" translatable="false">Correction pill</string>
     <string name="labs_strip_pill_hint" translatable="false">Highlight a pending correction. Count only runs with a visible correction. Reverts use the existing 3 s window.</string>
     <string name="labs_strip_on" translatable="false">Changed</string>
-    <string name="labs_strip_reset" translatable="false">Reset strip comparisons</string>
+    <string name="labs_strip_reset" translatable="false">Reset strip counters</string>
     <string name="labs_touch_correction" translatable="false">Touch offset correction</string>
     <string name="labs_touch_correction_summary" translatable="false">Randomly adjust letter taps upwards in half of eligible fields. Each field keeps its assignment.</string>
     <string name="labs_touch_trial" translatable="false">Touch correction A/B</string>

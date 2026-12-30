@@ -66,24 +66,96 @@ class LabsStripTest {
     }
 
     @Test
+    fun everyEnabledCombinationAppliesInEveryFieldByDefault() {
+        val trial = StripTrial { error("Everyday mode must never randomise") }
+        for (mask in 0..7) {
+            repeat(3) {
+                trial.start(mask)
+                assertEquals(mask, trial.treatment)
+                trial.interrupt()
+                trial.start(mask)
+                assertEquals(mask, trial.treatment)
+                trial.finish()
+            }
+        }
+    }
+
+    @Test
+    fun quotesSurviveEnablingWidthsAndPillEvenWithOnlyTheLiteral() {
+        val trial = StripTrial { false }
+        trial.start(StripFeature.ROLES.bit)
+        trial.start(StripFeature.ROLES.bit or StripFeature.WIDTHS.bit or StripFeature.PILL.bit)
+        val roles = trial.treatment and StripFeature.ROLES.bit != 0
+        val row = slots("te", roles = roles, extras = 2)
+        assertContentEquals(intArrayOf(0, -1, -1), row.indices)
+        assertEquals(1, row.overflow)
+        assertContentEquals(intArrayOf(2, 1, 3),
+            slots("tst", "test", "tst", "toast", correcting = true, roles = roles, extras = 2).indices)
+    }
+
+    @Test
+    fun fallbackRequiresEverydayQuotesAndNeverIndicatesAStaleCorrection() {
+        fun eligible(typing: Boolean = true, obsolete: Boolean = false, candidate: Boolean = false,
+                     correcting: Boolean = false, quote: Boolean = true, comparing: Boolean = false) =
+            showStripRow(typing, obsolete, candidate, correcting, quote, comparing)
+        assertTrue(eligible())
+        assertTrue(eligible(typing = false, obsolete = true))
+        assertFalse(eligible(typing = false))
+        assertFalse(eligible(quote = false))
+        assertFalse(eligible(comparing = true))
+        assertFalse(eligible(obsolete = true, candidate = true, correcting = true))
+        assertTrue(eligible(candidate = true, correcting = true, comparing = true))
+    }
+
+    @Test
+    fun everydayRunsNeverPolluteComparisonCounters() {
+        val trial = StripTrial { false }
+        val all = StripFeature.ROLES.bit or StripFeature.WIDTHS.bit or StripFeature.PILL.bit
+        trial.start(all)
+        trial.drawn(false)
+        trial.drawn(false)
+        assertEquals(0L, trial.counts.alwaysOnRuns(StripFeature.PILL))
+        trial.pick(trial.drawn(true), true, 100)
+        trial.nextKey(true, 110)
+        trial.commit(true)
+        trial.revert()
+        trial.hit(1, true, true)
+        for (feature in StripFeature.entries) {
+            assertEquals(1L, trial.counts.alwaysOnRuns(feature))
+            for (metric in StripMetric.entries) {
+                assertEquals(0L, trial.count(feature, metric, false))
+                assertEquals(0L, trial.count(feature, metric, true))
+            }
+        }
+        trial.start(all, compare = true)
+        assertEquals(0, trial.treatment)
+        trial.drawn(true)
+        trial.start(all)
+        assertEquals(all, trial.treatment)
+        trial.drawn(true)
+        assertEquals(1L, trial.count(StripFeature.ROLES, StripMetric.RUNS, false))
+        assertEquals(2L, trial.counts.alwaysOnRuns(StripFeature.ROLES))
+    }
+
+    @Test
     fun assignmentIsIndependentAndStableAcrossRestarts() {
         val tosses = listOf(true, false, false, true).iterator()
         val trial = StripTrial { tosses.next() }
         val mask = StripFeature.ROLES.bit or StripFeature.WIDTHS.bit
-        trial.start(mask)
+        trial.start(mask, compare = true)
         trial.drawn(false)
-        trial.start(mask)
+        trial.start(mask, compare = true)
         trial.drawn(false)
         assertEquals(StripFeature.ROLES.bit, trial.treatment)
         assertEquals(1L, trial.count(StripFeature.ROLES, StripMetric.RUNS))
         assertEquals(1L, trial.count(StripFeature.WIDTHS, StripMetric.RUNS, false))
         trial.interrupt()
-        trial.start(mask)
+        trial.start(mask, compare = true)
         trial.drawn(false)
         assertEquals(1L, trial.count(StripFeature.ROLES, StripMetric.FIELDS))
         assertEquals(2L, trial.count(StripFeature.ROLES, StripMetric.RUNS))
         trial.finish()
-        trial.start(mask)
+        trial.start(mask, compare = true)
         assertEquals(StripFeature.WIDTHS.bit, trial.treatment)
     }
 
@@ -91,7 +163,7 @@ class LabsStripTest {
     fun quickDeleteIsOnlyTheNextKeyInTheSameSession() {
         val feature = StripFeature.ROLES
         val trial = StripTrial { true }
-        trial.start(feature.bit)
+        trial.start(feature.bit, compare = true)
         fun pick() {
             trial.pick(trial.drawn(false), literal = true, now = 100)
             trial.commit(false)
@@ -117,7 +189,7 @@ class LabsStripTest {
         for (on in listOf(false, true)) {
             val feature = StripFeature.PILL
             val trial = StripTrial { on }
-            trial.start(feature.bit)
+            trial.start(feature.bit, compare = true)
             assertEquals(0, trial.drawn(false))
             trial.commit(true)
             trial.revert()
@@ -139,7 +211,7 @@ class LabsStripTest {
     @Test
     fun prefixHitsAreSeparateFromPillOutcomes() {
         val trial = StripTrial { true }
-        trial.start(StripFeature.ROLES.bit or StripFeature.PILL.bit)
+        trial.start(StripFeature.ROLES.bit or StripFeature.PILL.bit, compare = true)
         trial.drawn(true)
         trial.hit(1, center = false, any = true)
         trial.hit(2, center = true, any = true)

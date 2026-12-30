@@ -18,7 +18,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
@@ -42,6 +44,7 @@ import helium314.keyboard.latin.TouchArm
 import helium314.keyboard.latin.TouchMetrics
 import helium314.keyboard.latin.TouchOffsetBucket
 import helium314.keyboard.latin.TouchResults
+import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.Setting
 import helium314.keyboard.settings.SearchSettingsScreen
 import helium314.keyboard.settings.preferences.ListPreference
@@ -70,6 +73,7 @@ fun LabsScreen(
     val autoCorrectStats by LabsAutoCorrectCounters.stats.collectAsState()
     val modelStatus by LabsShadowEval.status.collectAsState()
     val ctx = LocalContext.current
+    var compareStrip by remember(ctx) { mutableStateOf(ctx.prefs().getBoolean(LabsStrip.PREF_COMPARE, false)) }
     val orderSetting = remember(ctx) {
         Setting(ctx, LabsSuggestionOrder.PREF_KEY, R.string.labs_model_suggestion_order) { }
     }
@@ -138,8 +142,18 @@ fun LabsScreen(
             }
             item { PreferenceCategory(stringResource(R.string.labs_strip_title)) }
             item {
-                Text(stringResource(R.string.labs_strip_hint), Modifier.padding(horizontal = 12.dp),
+                Text(stringResource(if (compareStrip) R.string.labs_strip_metrics else R.string.labs_strip_hint),
+                    Modifier.padding(horizontal = 12.dp),
                     style = MaterialTheme.typography.bodyMedium)
+            }
+            item {
+                SwitchPreference(name = stringResource(R.string.labs_strip_compare),
+                    key = LabsStrip.PREF_COMPARE, default = false,
+                    description = stringResource(R.string.labs_strip_compare_hint),
+                    onCheckedChange = {
+                        compareStrip = it
+                        LabsStrip.stop()
+                    })
             }
             for (feature in StripFeature.entries) {
                 item {
@@ -150,7 +164,9 @@ fun LabsScreen(
                     }
                     SwitchPreference(name = stringResource(title), key = feature.key, default = false,
                         description = stringResource(summary), onCheckedChange = { LabsStrip.stop() })
-                    StripComparison(feature, strip)
+                    if (compareStrip) StripComparison(feature, strip)
+                    else Text(stringResource(R.string.labs_strip_shown, strip.alwaysOnRuns(feature)),
+                        Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.bodySmall)
                 }
             }
             item {

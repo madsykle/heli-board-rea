@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 /** All entry points run on the main thread. Persist aggregates only at lifecycle boundaries. */
 object LabsStrip {
+    const val PREF_COMPARE = "labs_strip_compare"
     const val COUNTER_PREFIX = "labs_strip_counts_v1_"
     private val trial = StripTrial()
     internal val results = MutableStateFlow(trial.counts.snapshot())
@@ -65,8 +66,9 @@ object LabsStrip {
         if (mask == 0 || KeyboardTheme.getCurrentColorThemeName(context) != KeyboardTheme.THEME_IOS27)
             return stop()
         if (!loaded) load(context)
-        if (showing && trial.enabled != mask) generation++
-        trial.start(mask)
+        val compare = prefs.getBoolean(PREF_COMPARE, false)
+        if (showing && (trial.enabled != mask || trial.comparing != compare)) generation++
+        trial.start(mask, compare)
         showing = true
     }
 
@@ -91,6 +93,7 @@ object LabsStrip {
         return false
     }
 
+    internal val comparing get() = trial.comparing
     internal fun applied(feature: StripFeature) = trial.treatment and feature.bit != 0
 
     internal fun drawn(pending: Boolean) = trial.drawn(pending)

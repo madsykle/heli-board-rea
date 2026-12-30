@@ -41,6 +41,7 @@ import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.LabsStrip
 import helium314.keyboard.latin.LabsSuggestionOrder
 import helium314.keyboard.latin.StripFeature
+import helium314.keyboard.latin.showStripRow
 import helium314.keyboard.latin.stripSlots
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.SuggestedWords
@@ -288,12 +289,21 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         setRtl(isRtlLanguage)
         suggestedWords = suggestions
         if (trialRow && LabsStrip.isActive() && !DEBUG_SUGGESTIONS && layoutHelper.mSuggestionsCountInStrip == 3 &&
-            suggestions.mInputStyle == SuggestedWords.INPUT_STYLE_TYPING &&
-            !suggestions.mIsObsoleteSuggestions && !suggestions.isPunctuationSuggestions &&
-            suggestions.size() > 1 && suggestions.getInfo(0) === suggestions.typedWordInfo &&
-            suggestions.getWord(0).isNotEmpty() && suggestions.getWord(1).isNotEmpty()) {
-            trialGeneration = LabsStrip.generation
-            remapped = LabsStrip.applied(StripFeature.ROLES) || LabsStrip.applied(StripFeature.WIDTHS)
+            !suggestions.isPunctuationSuggestions && suggestions.size() > 0 &&
+            suggestions.getInfo(0) === suggestions.typedWordInfo && suggestions.getWord(0).isNotEmpty()) {
+            val eligible = showStripRow(
+                typing = suggestions.mInputStyle == SuggestedWords.INPUT_STYLE_TYPING,
+                obsolete = suggestions.mIsObsoleteSuggestions,
+                hasCandidate = suggestions.size() > 1 && suggestions.getWord(1).isNotEmpty(),
+                correcting = suggestions.mWillAutoCorrect,
+                quote = LabsStrip.applied(StripFeature.ROLES) &&
+                    suggestions.getInfo(0).isKindOf(SuggestedWordInfo.KIND_TYPED),
+                comparing = LabsStrip.comparing,
+            )
+            if (eligible) {
+                trialGeneration = LabsStrip.generation
+                remapped = LabsStrip.applied(StripFeature.ROLES) || LabsStrip.applied(StripFeature.WIDTHS)
+            }
         }
         startIndexOfMoreSuggestions = if (remapped) {
             val roles = LabsStrip.applied(StripFeature.ROLES)
@@ -343,7 +353,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 }
                 measured = true
                 drawnMask = LabsStrip.drawn(pending)
-                LabsSuggestionOrder.onStripDrawn(suggestedWords, visible, center.tag as? Int)
+                if (LabsStrip.comparing) LabsSuggestionOrder.onStripDrawn(suggestedWords, visible, center.tag as? Int)
             }
         }
         super.dispatchDraw(canvas)
@@ -397,7 +407,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     override fun onSharedPreferenceChanged(prefs: SharedPreferences, key: String?) {
         setToolbarButtonsActivatedStateOnPrefChange(pinnedKeys, key)
         setToolbarButtonsActivatedStateOnPrefChange(toolbar, key)
-        if (trialGeneration >= 0 && (key == Settings.PREF_ALWAYS_INCOGNITO_MODE ||
+        if (trialGeneration >= 0 && (key == Settings.PREF_ALWAYS_INCOGNITO_MODE || key == LabsStrip.PREF_COMPARE ||
                 StripFeature.entries.any { it.key == key })) {
             LabsStrip.stop()
             setSuggestions(suggestedWords, direction != 1)
