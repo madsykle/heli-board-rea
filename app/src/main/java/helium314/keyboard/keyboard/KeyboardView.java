@@ -333,9 +333,7 @@ public class KeyboardView extends View {
                 }
                 if (background != null) {
                     // Need to redraw key's background on {@link #mOffscreenBuffer}.
-                    final int x = key.getX() + getPaddingLeft();
-                    final int y = key.getY() + getPaddingTop();
-                    mClipRect.set(x, y, x + key.getWidth(), y + key.getHeight());
+                    setKeyRedrawBounds(key);
                     canvas.save();
                     canvas.clipRect(mClipRect);
                     canvas.drawColor(Color.BLACK, PorterDuff.Mode.CLEAR);
@@ -670,9 +668,19 @@ public class KeyboardView extends View {
             return;
         }
         mInvalidatedKeys.add(key);
+        setKeyRedrawBounds(key);
+        invalidate(mClipRect.left, mClipRect.top, mClipRect.right, mClipRect.bottom);
+    }
+
+    private void setKeyRedrawBounds(@NonNull final Key key) {
         final int x = key.getX() + getPaddingLeft();
         final int y = key.getY() + getPaddingTop();
-        invalidate(x, y, x + key.getWidth(), y + key.getHeight());
+        mClipRect.set(x, y, x + key.getWidth(), y + key.getHeight());
+        // A shifted cap can extend into the gap. Clear its whole surface on software redraws.
+        if (mColors.getRefinedDark()) {
+            final int left = key.getDrawX() + getPaddingLeft();
+            mClipRect.union(left, y, left + key.getDrawWidth(), y + key.getHeight());
+        }
     }
 
     @Override
