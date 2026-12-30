@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
@@ -387,6 +388,30 @@ object LabsShadowEval {
                     if (temporary.exists()) temporary.delete()
                 }
             }
+        }
+    }
+
+    /** Copy the original bytes without parsing them. Report only the byte count or failure. */
+    fun exportModel(context: Context, uri: Uri, onResult: (Long?) -> Unit) {
+        if (!isLabsBuild) return
+        val app = context.applicationContext
+        ioScope.launch {
+            val bytes = try {
+                // Open under the lock so import/delete cannot swap the file. A slow document
+                // provider can then finish copying from this descriptor without holding the lock.
+                val source = modelMutex.withLock {
+                    if (!isModelLoaded()) return@withLock null
+                    File(File(app.noBackupFilesDir, MODEL_DIRECTORY), MODEL_FILE).inputStream()
+                }
+                source?.use { input ->
+                    app.contentResolver.openOutputStream(uri, "wt")?.use { output ->
+                        input.copyTo(output)
+                    }
+                }
+            } catch (_: Exception) {
+                null
+            }
+            withContext(Dispatchers.Main) { onResult(bytes) }
         }
     }
 

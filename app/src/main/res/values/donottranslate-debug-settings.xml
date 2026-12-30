@@ -42,6 +42,9 @@
     <string name="labs_prediction_shadow_summary" translatable="false">Compare an imported n-gram model with HeliBoard\'s suggestions. Runs in the background; counters are aggregate only.</string>
     <string name="labs_shadow_model" translatable="false">Model</string>
     <string name="labs_shadow_model_import" translatable="false">Import model</string>
+    <string name="labs_shadow_model_export" translatable="false">Export model</string>
+    <string name="labs_shadow_model_exported" translatable="false">exported %1$d bytes</string>
+    <string name="labs_shadow_model_export_error" translatable="false">Export failed</string>
     <string name="labs_shadow_model_delete" translatable="false">Delete model</string>
     <string name="labs_shadow_model_loaded" translatable="false">loaded, %1$d lines</string>
     <string name="labs_shadow_model_none" translatable="false">none</string>

@@ -1,19 +1,27 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings.screens
 
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import helium314.keyboard.latin.LabsAutoCorrectCounters
 import helium314.keyboard.latin.LabsKeyBoost
 import helium314.keyboard.latin.LabsShadowEval
@@ -64,6 +72,17 @@ fun LabsScreen(
     ) { uri ->
         if (uri != null) LabsShadowEval.importModel(ctx, uri)
     }
+    val exportLauncher = if (LabsShadowEval.isLabsBuild) {
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            val app = ctx.applicationContext
+            LabsShadowEval.exportModel(app, uri) { bytes ->
+                val message = if (bytes == null) app.getString(R.string.labs_shadow_model_export_error)
+                    else app.getString(R.string.labs_shadow_model_exported, bytes)
+                Toast.makeText(app, message, Toast.LENGTH_SHORT).show()
+            }
+        }
+    } else null
     LaunchedEffect(Unit) {
         LabsKeyBoost.load(ctx)
         LabsShadowEval.load(ctx)
@@ -132,6 +151,23 @@ fun LabsScreen(
                 Preference(
                     name = stringResource(R.string.labs_shadow_model_import),
                     onClick = { importLauncher.launch(arrayOf("*/*")) }
+                )
+            }
+            if (exportLauncher != null) item {
+                val loaded = modelStatus is ModelStatus.Loaded
+                Text(
+                    text = stringResource(R.string.labs_shadow_model_export),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.fillMaxWidth()
+                        .clickable(enabled = loaded) {
+                            try {
+                                exportLauncher.launch("model.txt")
+                            } catch (_: RuntimeException) {
+                                Toast.makeText(ctx, R.string.labs_shadow_model_export_error, Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                        .alpha(if (loaded) 1f else 0.38f)
+                        .padding(vertical = 10.dp, horizontal = 12.dp)
                 )
             }
             item {
