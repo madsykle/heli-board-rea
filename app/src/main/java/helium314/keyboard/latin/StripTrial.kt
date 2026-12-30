@@ -22,12 +22,12 @@ internal fun showStripRow(
 
 /** Use the measured cell on every draw, including after rotation and toolbar resizes. */
 internal inline fun drawCorrectionPill(
-    enabled: Boolean, width: Int, height: Int, inset: Int,
+    enabled: Boolean, width: Int, height: Int, inset: Int, refinedDark: Boolean = false,
     draw: (left: Float, top: Float, right: Float, bottom: Float, radius: Float) -> Unit,
 ) {
     if (!enabled || width <= 2 * inset || height <= 0) return
-    val top = height / 8f
-    val radius = minOf(height * 3f / 8f, (width - 2 * inset) / 2f)
+    val top = if (refinedDark) height * 0.15f else height / 8f
+    val radius = minOf(height / 2f - top, (width - 2 * inset) / 2f)
     draw(inset.toFloat(), top, (width - inset).toFloat(), height - top, radius)
 }
 

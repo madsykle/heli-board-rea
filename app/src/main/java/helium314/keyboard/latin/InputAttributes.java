@@ -38,6 +38,8 @@ public final class InputAttributes {
     final public boolean mShouldInsertSpacesAutomatically;
     final public boolean mShouldShowVoiceInputKey;
     final public boolean mNoLearning;
+    // Snapshot the original flags before app workarounds or a same-type editor restart.
+    public final boolean mDarkStyleAllowed;
     /**
      * Whether the floating gesture preview should be disabled. If true, this should override the
      * corresponding keyboard settings preference, always suppressing the floating preview text.
@@ -52,6 +54,7 @@ public final class InputAttributes {
     public InputAttributes(final EditorInfo editorInfo, final boolean isFullscreenMode,
             final String packageNameForPrivateImeOptions) {
         mEditorInfo = editorInfo;
+        mDarkStyleAllowed = "labs".equals(BuildConfig.BUILD_TYPE) && allowsDarkStyle(editorInfo);
         mPackageNameForPrivateImeOptions = packageNameForPrivateImeOptions;
         mTargetApplicationPackageName = null != editorInfo ? editorInfo.packageName : null;
         mInputType = AppWorkarounds.INSTANCE.adjustInputType(null != editorInfo ? editorInfo.inputType : 0, mTargetApplicationPackageName);
@@ -139,6 +142,10 @@ public final class InputAttributes {
 
     public boolean isTypeNull() {
         return InputType.TYPE_NULL == mInputType;
+    }
+
+    public static boolean allowsDarkStyle(final EditorInfo editor) {
+        return editor != null && LabsDarkStyle.allowsField(editor.inputType, editor.imeOptions);
     }
 
     public boolean isSameInputType(final EditorInfo editorInfo) {

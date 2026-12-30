@@ -92,6 +92,7 @@ public final class KeyboardSwitcher {
     private int mCurrentOrientation;
     private int mCurrentDpi;
     private boolean mThemeNeedsReload;
+    private boolean mRefinedDark;
 
     @SuppressLint("StaticFieldLeak") // this is a keyboard, we want to keep it alive in background
     private static final KeyboardSwitcher sInstance = new KeyboardSwitcher();
@@ -138,7 +139,9 @@ public final class KeyboardSwitcher {
                 || mCurrentOrientation != res.getConfiguration().orientation
                 || (mCurrentUiMode & Configuration.UI_MODE_NIGHT_MASK) != (res.getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 || !mThemeContext.getResources().equals(res)
+                || mRefinedDark != Settings.getValues().mColors.getRefinedDark()
                 || Settings.getValues().mColors.haveColorsChanged(context)) {
+            mRefinedDark = Settings.getValues().mColors.getRefinedDark();
             mThemeNeedsReload = false;
             mKeyboardTheme = keyboardTheme;
             mThemeContext = new ContextThemeWrapper(context, keyboardTheme.mStyleId);

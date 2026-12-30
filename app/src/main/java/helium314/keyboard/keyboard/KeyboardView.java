@@ -68,7 +68,7 @@ public class KeyboardView extends View {
     private final float mSpacebarIconWidthRatio;
     private final Rect mKeyBackgroundPadding = new Rect();
     private static final float KET_TEXT_SHADOW_RADIUS_DISABLED = -1.0f;
-    private final Colors mColors;
+    protected final Colors mColors;
     private float mKeyScaleForText;
     protected float mFontSizeMultiplier;
     protected float mHintFontSizeMultiplier;
@@ -424,7 +424,9 @@ public class KeyboardView extends View {
         final String label = key.getLabel();
         if (label != null) {
             paint.setTypeface(KeyboardTypeface.resolve(label, key.selectTypeface(params)));
-            paint.setTextSize(key.selectTextSize(params) * mFontSizeMultiplier);
+            final boolean enlargeLetter = mColors.getRefinedDark() && label.length() == 1
+                    && Character.isLetter(label.charAt(0));
+            paint.setTextSize(key.selectTextSize(params) * mFontSizeMultiplier * (enlargeLetter ? 1.03f : 1f));
             final float labelCharHeight = TypefaceUtils.getReferenceCharHeight(paint);
             final float labelCharWidth = TypefaceUtils.getReferenceCharWidth(paint);
 
@@ -572,6 +574,11 @@ public class KeyboardView extends View {
                 ? (int) (keyWidth * mSpacebarIconWidthRatio * mIconScaleFactor)
                 : (int) (Math.min(icon.getIntrinsicWidth(), keyWidth) * mIconScaleFactor);
             int iconHeight = (int) (icon.getIntrinsicHeight() * mIconScaleFactor);
+            if (mColors.getRefinedDark() && (key.hasFunctionalBackground() || key.hasActionKeyBackground())
+                    && key.getCode() != Constants.CODE_SPACE) {
+                iconWidth = Math.round(iconWidth * 0.92f);
+                iconHeight = Math.round(iconHeight * 0.92f);
+            }
             int iconY = key.isAlignIconToBottom()
                 ? keyHeight - iconHeight
                 : (keyHeight - iconHeight) / 2; // Align vertically center.

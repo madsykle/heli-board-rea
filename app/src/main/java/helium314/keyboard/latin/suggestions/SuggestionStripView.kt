@@ -40,6 +40,7 @@ import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.AudioAndHapticFeedbackManager
 import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.BuildConfig
+import helium314.keyboard.latin.LabsDarkStyle
 import helium314.keyboard.latin.LabsStrip
 import helium314.keyboard.latin.drawCorrectionPill
 import helium314.keyboard.latin.LabsSuggestionOrder
@@ -82,17 +83,22 @@ import kotlinx.coroutines.withContext
 /** Paint between the normal pressed background and the label. No overlay survives a rebind. */
 @SuppressLint("AppCompatCustomView")
 private class CenterSuggestionView(context: Context) : TextView(context, null, R.attr.suggestionWordStyle) {
-    private val inset = 6.dpToPx(resources)
-    private val capsulePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x2EFFFFFF }
+    private val refinedDark = Settings.getValues().mColors.refinedDark
+    private val inset = (if (refinedDark) 2 else 6).dpToPx(resources)
+    private val capsulePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = if (refinedDark) LabsDarkStyle.PILL else LabsDarkStyle.ORIGINAL_PILL
+    }
     var showCorrection = false
         set(value) {
             if (field == value) return
             field = value
+            // Only the displayed label loses emphasis. The original candidate and tag stay intact.
+            if (value && refinedDark && text is android.text.Spanned) text = text.toString()
             invalidate()
         }
 
     override fun onDraw(canvas: Canvas) {
-        drawCorrectionPill(showCorrection, width, height, inset) { left, top, right, bottom, radius ->
+        drawCorrectionPill(showCorrection, width, height, inset, refinedDark) { left, top, right, bottom, radius ->
             canvas.drawRoundRect(left + scrollX, top + scrollY, right + scrollX, bottom + scrollY,
                 radius, radius, capsulePaint)
         }

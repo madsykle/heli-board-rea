@@ -87,6 +87,7 @@ interface Colors {
      *  lets the long-press panel sit on the key itself, so nothing connects the two. False keeps
      *  upstream's preview: a tail that reaches down to the key, with the panel aligned to it. */
     val previewBubbleAboveKey: Boolean get() = false
+    val refinedDark: Boolean get() = false
     /** REA fork: the colour the strip's toolbar toggle glyph is drawn in when a theme wants that
      *  toggle as a bare glyph, with no disc behind it. Null keeps the style's disc and its glyph. */
     val toolbarToggleGlyphColor: Int? get() = null
@@ -685,6 +686,7 @@ class DefaultColors (
     private val previewWidthRatio: Float? = null,
     /** REA fork: height of the key preview bubble above the key as a multiple of the key height (null = the style's own) */
     private val previewHeightRatio: Float? = null,
+    override val refinedDark: Boolean = false,
 ) : Colors {
     override val suggestionsDivider: Int? get() = dividerColor
     override val suggestionsDividerHeightRatio: Float? get() = dividerHeightRatio
@@ -703,7 +705,8 @@ class DefaultColors (
     private val adjustedBackground: Int
     /** further brightened or darkened variant of [adjustedBackground] */
     private val doubleAdjustedBackground: Int
-    private val adjustedSuggestionText = brightenOrDarken(suggestionText, true)
+    private val adjustedSuggestionText = if (refinedDark) helium314.keyboard.latin.LabsDarkStyle.SUGGESTION
+        else brightenOrDarken(suggestionText, true)
 
     private val backgroundFilter = colorFilter(background)
     private val adjustedBackgroundFilter: ColorFilter
@@ -749,7 +752,7 @@ class DefaultColors (
 
         val stripBackground: Int
         val pressedStripElementBackground: Int
-        if (keyboardBackground != null || (themeStyle == STYLE_HOLO && hasKeyBorders)) {
+        if (refinedDark || keyboardBackground != null || (themeStyle == STYLE_HOLO && hasKeyBorders)) {
             stripBackground = Color.TRANSPARENT
             pressedStripElementBackground = if (isDarkColor(background)) 0x22ffffff // assume background is similar to the background color
                 else 0x11000000
@@ -891,6 +894,7 @@ class DefaultColors (
             ACTION_KEY_BACKGROUND -> glassActionKeyStateList
             SPACE_BAR_BACKGROUND -> glassSpaceBarStateList
             POPUP_KEYS_BACKGROUND -> glassPopupKeyStateList
+            STRIP_BACKGROUND -> if (refinedDark) stripBackgroundList else null
             else -> null
         }
         if (glassStateList != null) {

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin
 
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -29,6 +31,38 @@ class LabsStripTest {
             listOf(18f, 15f, 294f, 105f, 45f),
             listOf(18f, 13.5f, 402f, 94.5f, 40.5f),
         ), draws)
+    }
+
+    @Test
+    fun refinedPillFitsNarrowAndWideCellsAndClears() {
+        val draws = mutableListOf<List<Float>>()
+        fun render(active: Boolean, width: Int) {
+            drawCorrectionPill(active, width, 120, 6, refinedDark = true) { l, t, r, b, radius ->
+                draws.add(listOf(l, t, r, b, radius))
+            }
+        }
+        render(true, 312)
+        render(false, 312)
+        render(true, 12)
+        render(true, 64)
+        assertEquals(listOf(
+            listOf(6f, 18f, 306f, 102f, 42f),
+            listOf(6f, 18f, 58f, 102f, 26f),
+        ), draws)
+    }
+
+    @Test
+    fun darkStyleChecksRawEditorFlagsOnRestart() {
+        val text = InputType.TYPE_CLASS_TEXT
+        assertTrue(LabsDarkStyle.allowsField(text, 0))
+        assertFalse(LabsDarkStyle.allowsField(text, EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING))
+        assertFalse(LabsDarkStyle.allowsField(0, 0))
+        for (variation in listOf(InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)) {
+            assertFalse(LabsDarkStyle.allowsField(text or variation, 0))
+        }
+        assertFalse(LabsDarkStyle.allowsField(InputType.TYPE_CLASS_NUMBER or
+            InputType.TYPE_NUMBER_VARIATION_PASSWORD, 0))
     }
 
     @Test

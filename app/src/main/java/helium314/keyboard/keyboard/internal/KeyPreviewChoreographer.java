@@ -27,6 +27,11 @@ import java.util.HashMap;
  * - how key previews should be shown and dismissed.
  */
 public final class KeyPreviewChoreographer {
+    private static final class DarkPreview {
+        static final android.view.animation.DecelerateInterpolator EASE_OUT =
+                new android.view.animation.DecelerateInterpolator(1.5f);
+    }
+
     // Free {@link KeyPreviewView} pool that can be used for key preview.
     private final ArrayDeque<KeyPreviewView> mFreeKeyPreviewViews = new ArrayDeque<>();
     // Map from {@link Key} to {@link KeyPreviewView} that is currently being displayed as key
@@ -71,6 +76,11 @@ public final class KeyPreviewChoreographer {
         mShowingKeyPreviewViews.remove(key);
         keyPreviewView.setTag(null);
         keyPreviewView.setVisibility(View.INVISIBLE);
+        if (keyPreviewView.getScaleX() != 1f || keyPreviewView.getScaleY() != 1f) {
+            keyPreviewView.animate().cancel();
+            keyPreviewView.setScaleX(1f);
+            keyPreviewView.setScaleY(1f);
+        }
         mFreeKeyPreviewViews.add(keyPreviewView);
     }
 
@@ -149,6 +159,13 @@ public final class KeyPreviewChoreographer {
     }
 
     void showKeyPreview(final Key key, final KeyPreviewView keyPreviewView) {
+        if (Settings.getValues().mColors.getRefinedDark() && !mShowingKeyPreviewViews.containsKey(key)) {
+            // Anchor the short rise to the visible bubble, excluding its transparent tail.
+            keyPreviewView.setPivotY(keyPreviewView.getMeasuredHeight() - keyPreviewView.getPaddingBottom());
+            keyPreviewView.setScaleX(0.94f);
+            keyPreviewView.setScaleY(0.91f);
+            keyPreviewView.animate().scaleX(1f).scaleY(1f).setDuration(65).setInterpolator(DarkPreview.EASE_OUT).start();
+        }
         keyPreviewView.setVisibility(View.VISIBLE);
         mShowingKeyPreviewViews.put(key, keyPreviewView);
     }

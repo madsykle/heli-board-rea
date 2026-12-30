@@ -14,6 +14,7 @@ import android.util.TypedValue
 import android.view.ContextThemeWrapper
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import helium314.keyboard.latin.LabsDarkStyle
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.AllColors
 import helium314.keyboard.latin.common.ColorType
@@ -273,15 +274,16 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
         }
 
         @JvmStatic
-        fun getColorsForCurrentTheme(context: Context): Colors {
+        @JvmOverloads
+        fun getColorsForCurrentTheme(context: Context, refinedDark: Boolean = false): Colors {
             val prefs = context.prefs()
             val themeName = getCurrentColorThemeName(context)
             val themeStyle = prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE)
 
-            return getThemeColors(themeName, themeStyle!!, context, prefs, isNight(context, prefs))
+            return getThemeColors(themeName, themeStyle!!, context, prefs, isNight(context, prefs), refinedDark)
         }
 
-        private fun getThemeColors(themeName: String, themeStyle: String, context: Context, prefs: SharedPreferences, isNight: Boolean): Colors {
+        private fun getThemeColors(themeName: String, themeStyle: String, context: Context, prefs: SharedPreferences, isNight: Boolean, refinedDark: Boolean = false): Colors {
             val hasBorders = prefs.getBoolean(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS)
             val backgroundImage = Settings.readUserBackgroundImage(context, isNight)
             return when (themeName) {
@@ -545,66 +547,45 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                     Color.rgb(224, 187, 166),
                     keyboardBackground = backgroundImage
                 )
-                THEME_IOS27 -> DefaultColors(
-                    themeStyle,
-                    hasBorders,
-                    Color.rgb(247, 206, 105),      // accent — swipe trail and selection highlights, not the action key
-                    Ios27Palette.panel,            // panel
-                    Ios27Palette.key,              // character keys
-                    Ios27Palette.modifier,         // functional keys (shift/delete/globe)
-                    Ios27Palette.key,              // spacebar, same family as character keys
-                    Ios27Palette.CHARACTER,        // key letters
-                    Ios27Palette.SECONDARY_ICON,   // corner hints, toolbar and spacebar icons
-                    suggestionText = Ios27Palette.CHARACTER,
-                    spaceBarText = Ios27Palette.SECONDARY_ICON,
-                    keyboardBackground = backgroundImage,
-                    // The design paints the panel and the keys as translucent material over the app
-                    // behind it. Android IME windows can neither blur nor see through the app, so the
-                    // glass is faked: the keys and the panel are genuinely translucent, and a user
-                    // background image (pre-blurred by the user) is what shows through them.
-                    //
-                    // Selecting this path is what matters here; the alphas themselves are 255
-                    // because KEY_ALPHA has already been applied to the palette colours above, and
-                    // scaling them again would square the transparency.
-                    glassAlphas = GlassAlphas(
-                        key = 255,
-                        keyPressed = 255,
-                        functionalKey = 255,
-                        functionalKeyPressed = 255
-                    ),
-                    // The design's pressed key is a big step lighter and more opaque than the resting
-                    // key, so the theme states the pressed colour itself instead of relying on the
-                    // standard one-step brighten.
-                    pressedKeyColor = Ios27Palette.pressed,
-                    // HeliBoard paints the action key (enter / search / done) with the accent, which
-                    // here is the gold of the swipe trail. The design wants a neutral key for it, so
-                    // the action key gets its own grey and the gold stays on the trail.
-                    actionKeyBackground = Ios27Palette.action,
-                    // The design puts nothing in the key corners: no hint labels, no hint icons.
-                    showKeyHints = false,
-                    // panel surfaces: the translucent panel colour over the background image, with the
-                    // design's soft shading on top as an untinted layer
-                    panelOverImage = Ios27Palette.panel,
-                    panelScrim = Ios27Palette.SCRIM_INTENSITY,
-                    dividerColor = Ios27Palette.DIVIDER,
-                    dividerHeightRatio = Ios27Palette.DIVIDER_HEIGHT_RATIO,
-                    symbolLabel = Ios27Palette.SYMBOL_LABEL,
-                    moreSuggestionsHint = Ios27Palette.SHOW_MORE_SUGGESTIONS_HINT,
-                    shading = Ios27Palette.shading,
-                    // the design's popup is one opaque material: the panel, the keys in it and the
-                    // key preview bubble all take POPUP_KEY, so there is no frame of a different
-                    // colour around the keys and nothing of the keyboard shows through them
-                    popupKeysBackground = Ios27Palette.popupKey,
-                    popupPreviewBackground = Ios27Palette.popupKey,
-                    popupPanelBackground = Ios27Palette.popupKey,
-                    previewAboveKey = Ios27Palette.PREVIEW_BUBBLE_ABOVE_KEY,
-                    // the strip's toolbar toggle is a bare glyph, not a glyph on a filled disc
-                    toolbarToggleGlyph = Ios27Palette.toolbarToggle,
-                    // the preview bubble is sized from the key it previews, not from the preview
-                    // style's 35dp drawable, which is shared with every other theme
-                    previewWidthRatio = Ios27Palette.PREVIEW_WIDTH_RATIO,
-                    previewHeightRatio = Ios27Palette.PREVIEW_HEIGHT_RATIO
-                )
+                THEME_IOS27 -> {
+                    val panel = if (refinedDark) LabsDarkStyle.PANEL else Ios27Palette.panel
+                    val key = if (refinedDark) LabsDarkStyle.KEY else Ios27Palette.key
+                    val popup = if (refinedDark) LabsDarkStyle.POPUP else Ios27Palette.popupKey
+                    val text = if (refinedDark) LabsDarkStyle.TEXT else Ios27Palette.CHARACTER
+                    val secondary = if (refinedDark) LabsDarkStyle.SECONDARY else Ios27Palette.SECONDARY_ICON
+                    DefaultColors(
+                        themeStyle, hasBorders, Color.rgb(247, 206, 105),
+                        panel, key, if (refinedDark) key else Ios27Palette.modifier,
+                        key, text, secondary,
+                        suggestionText = if (refinedDark) Color.WHITE else text,
+                        spaceBarText = secondary,
+                        keyboardBackground = backgroundImage,
+                        // Palette values already contain their alpha. Use SRC_IN without rescaling.
+                        glassAlphas = GlassAlphas(key = 255, keyPressed = 255,
+                            functionalKey = 255, functionalKeyPressed = 255),
+                        pressedKeyColor = if (refinedDark) popup else Ios27Palette.pressed,
+                        actionKeyBackground = if (refinedDark) key else Ios27Palette.action,
+                        showKeyHints = false,
+                        panelOverImage = panel,
+                        panelScrim = Ios27Palette.SCRIM_INTENSITY,
+                        dividerColor = if (refinedDark) 0x33FFFFFF else Ios27Palette.DIVIDER,
+                        dividerHeightRatio = if (refinedDark) 0.48f else Ios27Palette.DIVIDER_HEIGHT_RATIO,
+                        symbolLabel = Ios27Palette.SYMBOL_LABEL,
+                        moreSuggestionsHint = Ios27Palette.SHOW_MORE_SUGGESTIONS_HINT,
+                        shading = if (refinedDark) Ios27Palette.shading.copy(
+                            panelEdgeShade = 0x11000000, keyTopHighlight = 0x08FFFFFF,
+                            panelTopCornerRadiusDp = 24f,
+                        ) else Ios27Palette.shading,
+                        popupKeysBackground = popup,
+                        popupPreviewBackground = popup,
+                        popupPanelBackground = popup,
+                        previewAboveKey = Ios27Palette.PREVIEW_BUBBLE_ABOVE_KEY,
+                        toolbarToggleGlyph = if (refinedDark) text.scaledAlpha(175) else Ios27Palette.toolbarToggle,
+                        previewWidthRatio = Ios27Palette.PREVIEW_WIDTH_RATIO,
+                        previewHeightRatio = Ios27Palette.PREVIEW_HEIGHT_RATIO,
+                        refinedDark = refinedDark,
+                    )
+                }
                 else -> { // user-defined theme
                     val colorSettings = readUserColors(prefs, themeName)
                     val colors = readUserColorTheme(themeStyle, hasBorders, colorSettings, context, isNight, backgroundImage)

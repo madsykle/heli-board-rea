@@ -24,7 +24,9 @@ import helium314.keyboard.keyboard.KeyboardActionListener;
 import helium314.keyboard.keyboard.KeyboardTheme;
 import helium314.keyboard.keyboard.internal.KeyboardState;
 import helium314.keyboard.keyboard.internal.keyboard_parser.LocaleKeyboardInfos;
+import helium314.keyboard.latin.BuildConfig;
 import helium314.keyboard.latin.InputAttributes;
+import helium314.keyboard.latin.LabsDarkStyle;
 import helium314.keyboard.latin.PunctuationSuggestions;
 import helium314.keyboard.latin.R;
 import helium314.keyboard.latin.RichInputMethodManager;
@@ -173,6 +175,7 @@ public class SettingsValues {
 
     // User-defined colors
     public final Colors mColors;
+    private final boolean mDarkStyleRequested;
 
     // creation of Colors and SpacingAndPunctuations are the slowest parts in here, but still ok
     public SettingsValues(final Context context, final SharedPreferences prefs, final Resources res,
@@ -305,7 +308,12 @@ public class SettingsValues {
         mSecondaryLocales = SubtypeUtilsKt.getSecondaryLocales(selectedSubtype.getExtraValue());
         mShowMorePopupKeys = SubtypeUtilsKt.getMoreKeys(selectedSubtype, prefs,
             selectedSubtype.isAsciiCapable() ? Defaults.PREF_MORE_POPUP_KEYS : LocaleKeyboardInfos.POPUP_KEYS_NORMAL);
-        mColors = KeyboardTheme.getColorsForCurrentTheme(context);
+        mDarkStyleRequested = "labs".equals(BuildConfig.BUILD_TYPE)
+                && prefs.getBoolean(LabsDarkStyle.PREF_KEY, false);
+        mColors = KeyboardTheme.getColorsForCurrentTheme(context,
+                mDarkStyleRequested && inputAttributes.mDarkStyleAllowed
+                        && !inputAttributes.mIsPasswordField && !inputAttributes.mNoLearning
+                        && !mIncognitoModeEnabled);
 
         mPopupKeyOrder = SubtypeUtilsKt.getPopupKeyOrder(selectedSubtype, prefs);
         mPopupKeyHintOrder = SubtypeUtilsKt.getPopupKeyHintOrder(selectedSubtype, prefs);
@@ -387,7 +395,9 @@ public class SettingsValues {
     }
 
     public boolean isSameInputType(final EditorInfo editorInfo) {
-        return mInputAttributes.isSameInputType(editorInfo);
+        return mInputAttributes.isSameInputType(editorInfo)
+                && (!mDarkStyleRequested || mInputAttributes.mDarkStyleAllowed
+                        == InputAttributes.allowsDarkStyle(editorInfo));
     }
 
     public boolean hasSameOrientation(final Configuration configuration) {

@@ -411,7 +411,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     }
 
     private void dismissKeyPreview(@NonNull final Key key) {
-        if (isHardwareAccelerated()) {
+        if (isHardwareAccelerated() || mColors.getRefinedDark()) {
             mKeyPreviewChoreographer.dismissKeyPreview(key);
         }
     }
@@ -725,7 +725,8 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     @Override
     protected void onDrawKeyTopVisuals(@NonNull final Key key, @NonNull final Canvas canvas,
             @NonNull final Paint paint, @NonNull final KeyDrawParams params) {
-        if (mHideKeyTopVisuals) {
+        if (mHideKeyTopVisuals || (mColors.getRefinedDark()
+                && mKeyPreviewChoreographer.isShowingKeyPreview(key))) {
             return;
         }
         if (key.altCodeWhileTyping() && key.isEnabled()) {

@@ -106,7 +106,11 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         when (primaryCode) {
             KeyCode.TOGGLE_AUTOCORRECT -> return settings.toggleAutoCorrect()
             KeyCode.TOGGLE_INCOGNITO_MODE -> {
+                val wasDark = settings.current.mColors.refinedDark
                 settings.toggleAlwaysIncognitoMode()
+                if (wasDark != settings.current.mColors.refinedDark) {
+                    latinIME.mHandler.post { keyboardSwitcher.setThemeNeedsReload() }
+                }
                 BackgroundGatheringCache.clear()
                 latinIME.setGestureDataGatheringMode(latinIME.currentInputEditorInfo, false)
                 return
