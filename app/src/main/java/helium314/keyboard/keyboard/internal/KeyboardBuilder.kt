@@ -18,6 +18,8 @@ import helium314.keyboard.keyboard.internal.keyboard_parser.EmojiParser
 import helium314.keyboard.keyboard.internal.keyboard_parser.KeyboardParser
 import helium314.keyboard.keyboard.internal.keyboard_parser.LocaleKeyboardInfos
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
+import helium314.keyboard.latin.BuildConfig
+import helium314.keyboard.latin.LabsDarkStyle
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.define.DebugFlags
@@ -252,11 +254,30 @@ open class KeyboardBuilder<KP : KeyboardParams>(protected val mContext: Context,
         // (though in the end we could just not touch it at all, final used value is the same as the one before resetting)
         mCurrentY = 0
         startKeyboard()
+        val id = mParams.mId
+        val refine = BuildConfig.BUILD_TYPE == "labs" &&
+            Settings.getValues()?.mColors?.refinedDark == true &&
+            !id.isSplitLayout && !id.oneHandedModeEnabled &&
+            id.element in KeyboardElement.ALPHABET..KeyboardElement.SYMBOLS_SHIFTED &&
+            mResources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT &&
+            mParams.mLeftPadding == 0 && mParams.mRightPadding == 0
+        var measured = false
         for (row in keysInRows) {
             startRow()
+            val sample = refine && !measured && id.element.isAlphabet && row.size == 10 &&
+                row.all { !it.isSpacer && it.mWidth in 0.095f..0.105f }
             for (keyParams in row) {
-                endKey(keyParams.createKey())
+                val key = if (refine) keyParams.createKey(true) else keyParams.createKey()
+                if (sample) {
+                    val w = mParams.mOccupiedWidth
+                    if (keyParams === row.first())
+                        LabsDarkStyle.measureEdge(w, key.x, key.drawX, true)
+                    if (keyParams === row.last())
+                        LabsDarkStyle.measureEdge(w, w - key.x - key.width, w - key.drawX - key.drawWidth, false)
+                }
+                endKey(key)
             }
+            if (sample) measured = true
             endRow()
         }
         endKeyboard()

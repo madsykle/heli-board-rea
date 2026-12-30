@@ -5,11 +5,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,11 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.core.content.edit
-import helium314.keyboard.keyboard.Ios27Palette
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.LabsDarkStyle
@@ -84,8 +76,6 @@ fun LabsScreen(
     val autoCorrectStats by LabsAutoCorrectCounters.stats.collectAsState()
     val modelStatus by LabsShadowEval.status.collectAsState()
     val ctx = LocalContext.current
-    val refinedFirst = remember { kotlin.random.Random.nextBoolean() }
-    var styleVoted by remember { mutableStateOf(false) }
     var darkStyle by remember(ctx) { mutableStateOf(ctx.prefs().getBoolean(LabsDarkStyle.PREF_KEY, false)) }
     var compareStrip by remember(ctx) { mutableStateOf(ctx.prefs().getBoolean(LabsStrip.PREF_COMPARE, false)) }
     val orderSetting = remember(ctx) {
@@ -164,9 +154,6 @@ fun LabsScreen(
                             KeyboardSwitcher.getInstance().setThemeNeedsReload()
                         })
                 }
-                if (darkStyle) item {
-                    DarkStyleComparison(refinedFirst, styleVoted) { styleVoted = true }
-                }
             }
             item { PreferenceCategory(stringResource(R.string.labs_strip_title)) }
             item {
@@ -202,6 +189,13 @@ fun LabsScreen(
                     onClick = { LabsStrip.reset(ctx) })
             }
             item { PreferenceCategory(stringResource(R.string.labs_section_counters)) }
+            if (BuildConfig.BUILD_TYPE == "labs" && darkStyle && LabsDarkStyle.measuredEdges == 2) {
+                item {
+                    Text(stringResource(R.string.labs_dark_alignment, LabsDarkStyle.originalError,
+                        LabsDarkStyle.refinedError), Modifier.padding(horizontal = 12.dp),
+                        style = MaterialTheme.typography.bodySmall)
+                }
+            }
             item { CounterPreference(R.string.labs_counter_total_taps, stats.totalTaps) }
             item { CounterPreference(R.string.labs_counter_target_present, stats.tapsWithTarget) }
             item { CounterPreference(R.string.labs_counter_boosted_taps, stats.boostedTaps) }
@@ -621,52 +615,4 @@ private fun hitText(hits: Int, words: Int): String {
     if (words == 0) return "$hits / $words (\u2014)"
     val percent = String.format(Locale.US, "%.1f%%", hits * 100.0 / words)
     return "$hits / $words ($percent)"
-}
-
-// Fixed samples keep the content and scale constant. Randomize sides independently of typing.
-@Composable
-private fun DarkStyleComparison(first: Boolean, voted: Boolean, onVote: () -> Unit) {
-    val prefs = LocalContext.current.prefs()
-    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(if (voted) R.string.labs_dark_voted else R.string.labs_dark_compare), style = MaterialTheme.typography.bodyMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            for (dark in listOf(first, !first)) {
-                val key = if (dark) "labs_dark_votes_new" else "labs_dark_votes_original"
-                val panel = if (dark) LabsDarkStyle.PANEL else Ios27Palette.panel
-                val fill = if (dark) LabsDarkStyle.KEY else Ios27Palette.key
-                val ink = Color(if (dark) LabsDarkStyle.TEXT else Ios27Palette.CHARACTER)
-                Column(Modifier.weight(1f).clickable(enabled = !voted) {
-                    prefs.edit { putInt(key, prefs.getInt(key, 0) + 1) }
-                    onVote()
-                }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Column(Modifier.fillMaxWidth().background(Color.Black, RoundedCornerShape(14.dp))
-                        .background(Color(panel), RoundedCornerShape(14.dp)).padding(8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.fillMaxWidth(0.72f).padding(horizontal = if (dark) 2.dp else 6.dp)
-                            .height(if (dark) 28.dp else 30.dp)
-                            .background(Color(if (dark) LabsDarkStyle.PILL else LabsDarkStyle.ORIGINAL_PILL),
-                                RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
-                            Text("Aa", color = ink, style = MaterialTheme.typography.bodyMedium)
-                        }
-                        Row(Modifier.padding(top = if (dark) 8.dp else 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            for (label in listOf("123", "A", "B")) {
-                                val surface = if (!dark && label == "123") Ios27Palette.modifier else fill
-                                Box(Modifier.weight(if (label == "123") 1.4f else 1f).height(38.dp)
-                                    .background(Color(surface), RoundedCornerShape(7.dp)),
-                                    contentAlignment = Alignment.Center) {
-                                    Text(label, color = ink, maxLines = 1,
-                                        style = if (label == "123") MaterialTheme.typography.bodyMedium
-                                            else MaterialTheme.typography.titleMedium)
-                                }
-                            }
-                        }
-                    }
-                    Text(stringResource(if (dark) R.string.labs_dark_new else R.string.labs_dark_old,
-                        prefs.getInt(key, 0)), Modifier.padding(vertical = 6.dp),
-                        style = MaterialTheme.typography.labelLarge)
-                }
-            }
-        }
-    }
 }

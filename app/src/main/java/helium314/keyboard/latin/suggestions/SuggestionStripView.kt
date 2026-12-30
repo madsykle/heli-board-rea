@@ -136,6 +136,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         repeat(SuggestedWords.MAX_SUGGESTIONS) {
             val word = if (BuildConfig.BUILD_TYPE == "labs" && it == 1)
                 CenterSuggestionView(context) else TextView(context, null, R.attr.suggestionWordStyle)
+            if (colors.refinedDark) {
+                word.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15.5f)
+                word.includeFontPadding = false
+            }
             word.contentDescription = resources.getString(R.string.spoken_empty_suggestion)
             word.setOnClickListener(this)
             word.setOnLongClickListener(this)
@@ -179,7 +183,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private val suggestionsStrip: ViewGroup = findViewById(R.id.suggestions_strip)
     private val toolbarExpandKey = findViewById<ImageButton>(R.id.suggestions_strip_toolbar_key)
     private val incognitoIcon = KeyboardIconsSet.instance.getNewDrawable(ToolbarKey.INCOGNITO.name, context)
-    private val toolbarArrowIcon = KeyboardIconsSet.instance.getNewDrawable(KeyboardIconsSet.NAME_TOOLBAR_KEY, context)
+    private val trailingTools = Settings.getValues().mColors.refinedDark
+    private val toolbarArrowIcon = if (trailingTools) context.getDrawable(R.drawable.ic_refined_tools)
+        else KeyboardIconsSet.instance.getNewDrawable(KeyboardIconsSet.NAME_TOOLBAR_KEY, context)
+    private val closeToolsIcon = if (trailingTools) context.getDrawable(R.drawable.ic_refined_close) else null
     private val defaultToolbarBackground: Drawable = toolbarExpandKey.background
     private val enabledToolKeyBackground = GradientDrawable()
     private var direction = 1 // 1 if LTR, -1 if RTL
@@ -192,12 +199,23 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     init {
         val colors = Settings.getValues().mColors
 
+        if (trailingTools) {
+            // Move the actual control so accessibility, touch and the visible icon agree.
+            // The open toolbar must leave room for it even when its contents scroll.
+            (toolbarContainer.layoutParams as LinearLayout.LayoutParams).apply {
+                width = 0
+                weight = 1f
+            }
+            findViewById<LinearLayout>(R.id.suggestions_strip_wrapper).bringChildToFront(toolbarExpandKey)
+            toolbarExpandKey.scaleType = ImageView.ScaleType.CENTER
+            toolbarExpandKey.setPadding(0, 0, 0, 0)
+        }
         // expand key
         // weird way of setting size (default is config_suggestions_strip_edge_key_width)
         // but better not change it or people will complain
         val toolbarHeight = min(toolbarExpandKey.layoutParams.height, resources.getDimension(R.dimen.config_suggestions_strip_height).toInt())
         toolbarExpandKey.layoutParams.height = toolbarHeight
-        toolbarExpandKey.layoutParams.width = toolbarHeight // we want it square
+        toolbarExpandKey.layoutParams.width = if (trailingTools) 44.dpToPx(resources) else toolbarHeight
         colors.setBackground(toolbarExpandKey, ColorType.STRIP_BACKGROUND) // necessary because background is re-used for defaultToolbarBackground
         colors.setColor(toolbarExpandKey, ColorType.TOOL_BAR_EXPAND_KEY)
         colors.setColor(toolbarExpandKey.background, ColorType.TOOL_BAR_EXPAND_KEY_BACKGROUND)
@@ -288,7 +306,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         else {
             newLayoutDirection = if (isRtlLanguage) LAYOUT_DIRECTION_RTL else LAYOUT_DIRECTION_LTR
             direction = if (isRtlLanguage) -1 else 1
-            toolbarExpandKey.scaleX = (if (toolbarContainer.visibility != VISIBLE) 1f else -1f) * direction
+            if (!trailingTools)
+                toolbarExpandKey.scaleX = (if (toolbarContainer.visibility != VISIBLE) 1f else -1f) * direction
         }
         layoutDirection = newLayoutDirection
         suggestionsStrip.layoutDirection = newLayoutDirection
@@ -305,7 +324,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             }
         }
 
-        toolbarExpandKey.scaleX = (if (toolbarVisible) -1f else 1f) * direction
+        if (trailingTools) {
+            toolbarExpandKey.setImageDrawable(if (toolbarVisible) closeToolsIcon else toolbarArrowIcon)
+        } else toolbarExpandKey.scaleX = (if (toolbarVisible) -1f else 1f) * direction
     }
 
     private var trialGeneration = -1
@@ -693,7 +714,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             toolbarExpandKey.setImageDrawable(incognitoIcon)
             toolbarExpandKey.isVisible = true
         } else {
-            toolbarExpandKey.setImageDrawable(toolbarArrowIcon)
+            toolbarExpandKey.setImageDrawable(
+                if (trailingTools && toolbarContainer.isVisible) closeToolsIcon else toolbarArrowIcon)
             toolbarExpandKey.isVisible = toolbarIsExpandable
         }
 

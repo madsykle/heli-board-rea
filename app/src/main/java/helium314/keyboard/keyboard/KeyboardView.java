@@ -424,9 +424,12 @@ public class KeyboardView extends View {
         final String label = key.getLabel();
         if (label != null) {
             paint.setTypeface(KeyboardTypeface.resolve(label, key.selectTypeface(params)));
-            final boolean enlargeLetter = mColors.getRefinedDark() && label.length() == 1
-                    && Character.isLetter(label.charAt(0));
-            paint.setTextSize(key.selectTextSize(params) * mFontSizeMultiplier * (enlargeLetter ? 1.03f : 1f));
+            final boolean compactLatin = mColors.getRefinedDark() && this instanceof MainKeyboardView
+                    && label.length() == 1 && label.charAt(0) < 128 && Character.isLetter(label.charAt(0));
+            final boolean symbolsLabel = mColors.getRefinedDark()
+                    && (key.getCode() == KeyCode.SYMBOL_ALPHA || key.getCode() == KeyCode.SYMBOL);
+            final float labelScale = compactLatin ? 0.98f : (symbolsLabel ? 1.12f : 1f);
+            paint.setTextSize(key.selectTextSize(params) * mFontSizeMultiplier * labelScale);
             final float labelCharHeight = TypefaceUtils.getReferenceCharHeight(paint);
             final float labelCharWidth = TypefaceUtils.getReferenceCharWidth(paint);
 
@@ -483,6 +486,11 @@ public class KeyboardView extends View {
                 paint.clearShadowLayer();
             }
             blendAlpha(paint, params.mAnimAlpha);
+            // Keep the Inter glyphs a little narrower and lift the optical centre of lowercase.
+            if (compactLatin) {
+                paint.setTextScaleX(paint.getTextScaleX() * 0.94f);
+                if (Character.isLowerCase(label.charAt(0))) labelBaseline -= keyHeight * 0.025f;
+            }
             canvas.drawText(label, 0, label.length(), labelX, labelBaseline, paint);
             // Turn off drop shadow and reset x-scale.
             paint.clearShadowLayer();
@@ -576,8 +584,9 @@ public class KeyboardView extends View {
             int iconHeight = (int) (icon.getIntrinsicHeight() * mIconScaleFactor);
             if (mColors.getRefinedDark() && (key.hasFunctionalBackground() || key.hasActionKeyBackground())
                     && key.getCode() != Constants.CODE_SPACE) {
-                iconWidth = Math.round(iconWidth * 0.92f);
-                iconHeight = Math.round(iconHeight * 0.92f);
+                final float iconScale = key.getCode() == KeyCode.SHIFT ? 0.87f : 0.92f;
+                iconWidth = Math.round(iconWidth * iconScale);
+                iconHeight = Math.round(iconHeight * iconScale);
             }
             int iconY = key.isAlignIconToBottom()
                 ? keyHeight - iconHeight

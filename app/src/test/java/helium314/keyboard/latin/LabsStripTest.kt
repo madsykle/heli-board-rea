@@ -52,6 +52,43 @@ class LabsStripTest {
     }
 
     @Test
+    fun portraitCapsStayInsideTheirCellsAndKeepBothMarginsEqual() {
+        for (panel in listOf(720, 1080, 1440)) {
+            val cell = panel / 10
+            for (gap in listOf(0, 4, 12, 16, 24)) {
+                var previous = 0
+                repeat(10) { column ->
+                    val x = column * cell
+                    val left = x + gap / 2
+                    val right = x + cell - gap / 2
+                    val drawnLeft = left + LabsDarkStyle.inset(left, panel, gap)
+                    val drawnRight = right - LabsDarkStyle.inset(panel - right, panel, gap)
+                    assertTrue(drawnLeft in x until drawnRight)
+                    assertTrue(drawnRight <= x + cell)
+                    assertTrue(drawnLeft >= previous)
+                    previous = drawnRight
+                }
+                assertEquals(gap / 2 + LabsDarkStyle.inset(gap / 2, panel, gap), panel - previous)
+            }
+        }
+        assertEquals(8, LabsDarkStyle.inset(8, 1080, 16))
+        assertEquals(0, LabsDarkStyle.inset(540, 1080, 16))
+        assertEquals(0, LabsDarkStyle.trimModifier(90, 1080))
+        assertEquals(119, 142 - LabsDarkStyle.trimModifier(142, 1080))
+    }
+
+    @Test
+    fun marginComparisonReplacesThePreviousLayout() {
+        repeat(2) {
+            LabsDarkStyle.measureEdge(1080, 8, 16, first = true)
+            LabsDarkStyle.measureEdge(1080, 8, 16, first = false)
+            assertEquals(2, LabsDarkStyle.measuredEdges)
+            assertEquals(22, LabsDarkStyle.originalError)
+            assertEquals(6, LabsDarkStyle.refinedError)
+        }
+    }
+
+    @Test
     fun darkStyleChecksRawEditorFlagsOnRestart() {
         val text = InputType.TYPE_CLASS_TEXT
         assertTrue(LabsDarkStyle.allowsField(text, 0))

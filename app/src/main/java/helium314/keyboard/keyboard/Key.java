@@ -19,6 +19,7 @@ import helium314.keyboard.keyboard.internal.KeyboardParams;
 import helium314.keyboard.keyboard.internal.PopupKeySpec;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.PopupSet;
+import helium314.keyboard.latin.LabsDarkStyle;
 import helium314.keyboard.latin.common.Constants;
 import helium314.keyboard.latin.common.StringUtils;
 import helium314.keyboard.latin.utils.PopupKeysUtilsKt;
@@ -292,6 +293,10 @@ public class Key implements Comparable<Key> {
 
     /** constructor from KeyParams */
     private Key(KeyParams keyParams) {
+        this(keyParams, false);
+    }
+
+    private Key(KeyParams keyParams, boolean refineCaps) {
         // stuff to copy
         mCode = keyParams.mCode;
         mLabel = keyParams.mLabel;
@@ -304,7 +309,6 @@ public class Key implements Comparable<Key> {
         mBackgroundType = keyParams.mBackgroundType;
         mActionFlags = keyParams.mActionFlags;
         mKeyVisualAttributes = keyParams.mKeyVisualAttributes;
-        mOptionalAttributes = keyParams.mOptionalAttributes;
         mEnabled = keyParams.mEnabled;
 
         // stuff to create
@@ -322,6 +326,24 @@ public class Key implements Comparable<Key> {
         // Horizontal gap is divided equally to both sides of the key.
         mX = Math.round(keyParams.xPos + horizontalGapFloat / 2);
         mY = Math.round(keyParams.yPos);
+        final OptionalAttributes attrs = keyParams.mOptionalAttributes;
+        if (refineCaps && mWidth > 4) {
+            final int panel = keyParams.mKeyboardParams.mOccupiedWidth;
+            int left = LabsDarkStyle.inset(mX, panel, mHorizontalGap);
+            int right = LabsDarkStyle.inset(panel - mX - mWidth, panel, mHorizontalGap);
+            // Keep the outer edge of Shift and Delete in line with the rows above.
+            if (mCode == KeyCode.SHIFT || mCode == KeyCode.DELETE) {
+                final int trim = LabsDarkStyle.trimModifier(mWidth - left - right, panel);
+                if (mX < panel / 2) right += trim;
+                else left += trim;
+            }
+            mOptionalAttributes = OptionalAttributes.newInstance(
+                    attrs == null ? null : attrs.mOutputText,
+                    attrs == null ? KeyCode.NOT_SPECIFIED : attrs.mAltCode,
+                    attrs == null ? null : attrs.mDisabledIconName, left, right);
+        } else {
+            mOptionalAttributes = attrs;
+        }
         mHitBox.set(Math.round(keyParams.xPos), Math.round(keyParams.yPos), Math.round(keyParams.xPos + keyParams.mAbsoluteWidth) + 1,
                 Math.round(keyParams.yPos + keyParams.mAbsoluteHeight));
         mHashCode = computeHashCode(this);
@@ -1013,8 +1035,12 @@ public class Key implements Comparable<Key> {
         }
 
         public Key createKey() {
+            return createKey(false);
+        }
+
+        public Key createKey(boolean refineCaps) {
             if (isSpacer) return new Spacer(this);
-            return new Key(this);
+            return new Key(this, refineCaps);
         }
 
         public void setAbsoluteDimensions(final float newX, final float newY) {

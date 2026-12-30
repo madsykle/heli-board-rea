@@ -72,11 +72,8 @@
     <string name="labs_order_reset" translatable="false">Reset model order counters</string>
 
     <string name="labs_dark_style" translatable="false">Refined dark keyboard</string>
-    <string name="labs_dark_style_hint" translatable="false">For iOS 27 Dark. Neutral keys, a softer preview and a wider highlight when Correction pill is on.</string>
-    <string name="labs_dark_compare" translatable="false">Tap the sample you prefer. Your vote only updates the counts.</string>
-    <string name="labs_dark_voted" translatable="false">Vote saved. Your keyboard settings stayed the same.</string>
-    <string name="labs_dark_new" translatable="false">Refined · %1$d</string>
-    <string name="labs_dark_old" translatable="false">Original · %1$d</string>
+    <string name="labs_dark_style_hint" translatable="false">iOS 27 Dark with inset keys, a trailing toolbar button and compact suggestions. Tap targets stay the same on the key grid.</string>
+    <string name="labs_dark_alignment" translatable="false">Total outer margin error vs. reference (last portrait layout) · Original %1$d px · Refined %2$d px</string>
     <string name="labs_strip_title" translatable="false">Suggestion strip</string>
     <string name="labs_strip_hint" translatable="false">iOS 27 Dark · Enabled features work together in every eligible typing field. A correction pill appears only when a correction is pending.</string>
     <string name="labs_strip_metrics" translatable="false">Try one switch at a time. A kept pick has no immediate delete within 1.5 s. Hits compare the committed word with the centre and any visible candidate after 1 or 2 letters in model-order evaluation.</string>

@@ -55,8 +55,11 @@ class KeyboardIconsSet private constructor() {
      * and so do the style's icons for every other theme.
      */
     private fun themeIconIds(context: Context): Map<String, Int> =
-        if (KeyboardTheme.getCurrentColorThemeName(context) == KeyboardTheme.THEME_IOS27) iconsIos27
-        else emptyMap()
+        when {
+            KeyboardTheme.getCurrentColorThemeName(context) != KeyboardTheme.THEME_IOS27 -> emptyMap()
+            Settings.getValues()?.mColors?.refinedDark == true -> iconsRefined
+            else -> iconsIos27
+        }
 
     /** gets drawable from resources, with mutate (might be necessary to avoid coloring issues...) */
     fun getNewDrawable(name: String?, context: Context): Drawable? = name?.lowercase(Locale.US)?.let { name ->
@@ -249,6 +252,10 @@ class KeyboardIconsSet private constructor() {
             NAME_LANGUAGE_SWITCH_KEY to R.drawable.ic_ios27_globe,
             ToolbarKey.VOICE.name.lowercase(Locale.US) to R.drawable.ic_ios27_mic,
         ) }
+
+        private val iconsRefined by lazy {
+            iconsIos27 + (ToolbarKey.EMOJI.name.lowercase(Locale.US) to R.drawable.ic_refined_emoji)
+        }
 
         private val keyboardIconsRounded by lazy { hashMapOf(
             NAME_SHIFT_KEY to                   R.drawable.sym_keyboard_shift_rounded,
