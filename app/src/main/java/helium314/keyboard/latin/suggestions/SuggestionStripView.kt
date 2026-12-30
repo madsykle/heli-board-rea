@@ -12,6 +12,7 @@ import android.content.SharedPreferences.OnSharedPreferenceChangeListener
 import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
@@ -38,7 +39,9 @@ import helium314.keyboard.keyboard.internal.KeyboardIconsSet
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.AudioAndHapticFeedbackManager
 import helium314.keyboard.latin.dictionary.Dictionary
+import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.LabsStrip
+import helium314.keyboard.latin.drawCorrectionPill
 import helium314.keyboard.latin.LabsSuggestionOrder
 import helium314.keyboard.latin.StripFeature
 import helium314.keyboard.latin.showStripRow
@@ -76,6 +79,27 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** Paint between the normal pressed background and the label. No overlay survives a rebind. */
+@SuppressLint("AppCompatCustomView")
+private class CenterSuggestionView(context: Context) : TextView(context, null, R.attr.suggestionWordStyle) {
+    private val inset = 6.dpToPx(resources)
+    private val capsulePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x2EFFFFFF }
+    var showCorrection = false
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    override fun onDraw(canvas: Canvas) {
+        drawCorrectionPill(showCorrection, width, height, inset) { left, top, right, bottom, radius ->
+            canvas.drawRoundRect(left + scrollX, top + scrollY, right + scrollX, bottom + scrollY,
+                radius, radius, capsulePaint)
+        }
+        super.onDraw(canvas)
+    }
+}
+
 @SuppressLint("InflateParams")
 class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int) :
     RelativeLayout(context, attrs, defStyle), View.OnClickListener, OnLongClickListener, OnSharedPreferenceChangeListener {
@@ -104,7 +128,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val colors = Settings.getValues().mColors
         colors.setBackground(this, ColorType.STRIP_BACKGROUND)
         repeat(SuggestedWords.MAX_SUGGESTIONS) {
-            val word = TextView(context, null, R.attr.suggestionWordStyle)
+            val word = if (BuildConfig.BUILD_TYPE == "labs" && it == 1)
+                CenterSuggestionView(context) else TextView(context, null, R.attr.suggestionWordStyle)
             word.contentDescription = resources.getString(R.string.spoken_empty_suggestion)
             word.setOnClickListener(this)
             word.setOnLongClickListener(this)
@@ -281,7 +306,6 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private var drawnMask = 0
     private var measured = false
     private var remapped = false
-    private var pill: GradientDrawable? = null
 
     @JvmOverloads
     fun setSuggestions(suggestions: SuggestedWords, isRtlLanguage: Boolean, trialRow: Boolean = false) {
@@ -319,13 +343,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         } else layoutHelper.layoutAndReturnStartIndexOfMoreSuggestions(
             context, suggestedWords, suggestionsStrip, this
         )
-        if (trialGeneration >= 0 && LabsStrip.applied(StripFeature.PILL) && pendingCorrection()) {
-            val capsule = pill ?: GradientDrawable().apply {
-                setColor(0x20FFFFFF)
-                cornerRadius = layoutHelper.mSuggestionsStripHeight.toFloat()
-                pill = this
-            }
-            wordViews[1].overlay.add(capsule)
+        if (trialGeneration >= 0) {
+            (wordViews[1] as? CenterSuggestionView)?.showCorrection =
+                LabsStrip.applied(StripFeature.PILL) && pendingCorrection()
         }
         isExternalSuggestionVisible = false
         updateKeys()
@@ -347,10 +367,6 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             if (visible != 0) {
                 val center = wordViews[1]
                 val pending = pendingCorrection()
-                if (pending && LabsStrip.applied(StripFeature.PILL)) {
-                    val inset = 6.dpToPx(resources)
-                    pill?.setBounds(inset, center.height / 8, center.width - inset, center.height * 7 / 8)
-                }
                 measured = true
                 drawnMask = LabsStrip.drawn(pending)
                 if (LabsStrip.comparing) LabsSuggestionOrder.onStripDrawn(suggestedWords, visible, center.tag as? Int)
@@ -631,7 +647,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 }
                 dividerViews[i].alpha = 1f
             }
-            pill?.let { wordViews[1].overlay.remove(it) }
+            (wordViews[1] as? CenterSuggestionView)?.showCorrection = false
             trialGeneration = -1
             measured = false
             drawnMask = 0

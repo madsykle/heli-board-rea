@@ -20,6 +20,17 @@ internal fun showStripRow(
     return quote && !comparing && !correcting && (typing || obsolete)
 }
 
+/** Use the measured cell on every draw, including after rotation and toolbar resizes. */
+internal inline fun drawCorrectionPill(
+    enabled: Boolean, width: Int, height: Int, inset: Int,
+    draw: (left: Float, top: Float, right: Float, bottom: Float, radius: Float) -> Unit,
+) {
+    if (!enabled || width <= 2 * inset || height <= 0) return
+    val top = height / 8f
+    val radius = minOf(height * 3f / 8f, (width - 2 * inset) / 2f)
+    draw(inset.toFloat(), top, (width - inset).toFloat(), height - top, radius)
+}
+
 internal class StripSlots(val indices: IntArray, val overflow: Int)
 
 /** Keep original indices. MoreSuggestions needs the undisplayed tail to be contiguous. */

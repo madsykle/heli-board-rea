@@ -13,6 +13,25 @@ class LabsStripTest {
         stripSlots(candidates.size, correcting, roles, extras, { candidates[it] }) { candidates[it] == "🙂" }
 
     @Test
+    fun correctionPillFollowsTheCellAndClearsOnReuse() {
+        val draws = mutableListOf<List<Float>>()
+        fun render(enabled: Boolean, width: Int, height: Int) {
+            drawCorrectionPill(enabled, width, height, 18) { left, top, right, bottom, radius ->
+                draws.add(listOf(left, top, right, bottom, radius))
+            }
+        }
+        render(true, 0, 0)
+        render(true, 312, 120)
+        render(false, 312, 120)
+        render(true, 36, 120)
+        render(true, 420, 108)
+        assertEquals(listOf(
+            listOf(18f, 15f, 294f, 105f, 45f),
+            listOf(18f, 13.5f, 402f, 94.5f, 40.5f),
+        ), draws)
+    }
+
+    @Test
     fun correctionBindsTheActualOverrideAndLeavesEngineOrderAlone() {
         val words = arrayOf("tst", "test", "Tst", "toast", "tent")
         val original = words.copyOf()
