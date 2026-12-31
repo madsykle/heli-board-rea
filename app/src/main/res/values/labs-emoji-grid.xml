@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="labs_grid_title" translatable="false">Seven-column emoji grid</string>
+    <string name="labs_grid_hint" translatable="false">Space emoji evenly across the full-width portrait keyboard on iOS 27 Dark. Includes recents.</string>
+    <string name="labs_grid_compare" translatable="false">Compare emoji grids</string>
+    <string name="labs_grid_compare_hint" translatable="false">With the grid enabled, randomly choose the original or seven columns per field. Compare first pick times and closes without a pick.</string>
+    <string name="labs_grid_daily" translatable="false">Daily</string>
+    <string name="labs_grid_original" translatable="false">Original</string>
+    <string name="labs_grid_seven" translatable="false">Seven columns</string>
+    <string name="labs_grid_median" translatable="false">%1$s · Median time to first pick %2$s</string>
+    <string name="labs_grid_results" translatable="false">%1$d opens · %2$d with a pick · %3$d closed without a pick</string>
+    <string name="labs_grid_reset" translatable="false">Reset emoji grid counters</string>
+    <string-array name="labs_grid_times" translatable="false">
+        <item>under 0.5 s</item>
+        <item>0.5–1 s</item>
+        <item>1–2 s</item>
+        <item>2–4 s</item>
+        <item>4 s or more</item>
+    </string-array>
+</resources>

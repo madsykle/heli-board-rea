@@ -9,6 +9,7 @@ import android.text.InputType
 import android.text.TextUtils
 import android.view.inputmethod.EditorInfo
 import helium314.keyboard.compat.EditorInfoCompatUtils.imeActionName
+import helium314.keyboard.latin.AddressArm
 import helium314.keyboard.latin.CapsMode
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.RichInputMethodSubtype
@@ -37,8 +38,12 @@ data class KeyboardId(
     val isSplitLayout: Boolean,
     val oneHandedModeEnabled: Boolean,
     val internalAction: KeyboardLayoutSet.InternalAction?,
-    val emojiSearchAvailable: Boolean
+    val emojiSearchAvailable: Boolean,
+    // Include the field assignment so a cached URL layout cannot cross a privacy boundary.
+    val addressArm: AddressArm? = null
 ) {
+    // Set once by the parser, retained with the cached keyboard and excluded from equality.
+    internal var addressRowSupported = false
     lateinit var editorInfo: EditorInfo // we don't want it in the data class constructor
 
     constructor(element: KeyboardElement, params: KeyboardLayoutSet.Params) : this(
@@ -62,6 +67,7 @@ data class KeyboardId(
         params.settingsValues?.mOneHandedModeEnabled ?: false,
         params.internalAction,
         params.emojiSearchAvailable,
+        params.addressArm,
     ) {
         editorInfo = params.editorInfo
     }

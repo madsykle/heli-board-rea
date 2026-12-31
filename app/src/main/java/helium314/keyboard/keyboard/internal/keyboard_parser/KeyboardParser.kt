@@ -14,6 +14,8 @@ import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyLabel
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyType
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.SimplePopups
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.TextKeyData
+import helium314.keyboard.latin.AddressArm
+import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.common.isEmoji
 import helium314.keyboard.latin.define.DebugFlags
 import helium314.keyboard.latin.settings.Settings
@@ -248,6 +250,18 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
             )
             baseKeys.removeAt(baseKeys.lastIndex)
         }
+        if (BuildConfig.BUILD_TYPE == "labs" && params.mId.addressArm != null &&
+            params.mId.element.isAlphabet && !params.mLocaleKeyboardInfos.hasZwnjKey &&
+            baseKeys.none { row -> row.any { it.isAddressPeriod() } }) {
+            val index = addressPeriodIndex(functionalKeysBottom, params.mDefaultKeyWidth)
+            if (index >= 0) {
+                // Evaluate the same variation selector in both arms. Only mutate this parsed row.
+                val period = addressPeriodSelector.compute(params)
+                params.mId.addressRowSupported = period != null
+                if (period != null && params.mId.addressArm != AddressArm.OFF)
+                    functionalKeysBottom.add(index, period)
+            }
+        }
         // add zwnj key next to space if necessary
         val spaceIndex = functionalKeysBottom.indexOfFirst { it.label == KeyLabel.SPACE && it.width <= 0 } // width could be 0 or -1
         if (spaceIndex >= 0) {
@@ -341,4 +355,36 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
         private const val TAG = "KeyboardParser"
     }
 
+}
+
+// A plain ASCII period is required even with a locale that localises sentence punctuation.
+internal val addressPeriodSelector by lazy {
+    LayoutParser.parseJsonString(
+        """[[{"$":"variation_selector",
+            "uri":{"label":".","width":0.10,"type":"function"},
+            "email":{"label":".","width":0.10,"type":"function"}}]]"""
+    ).single().single()
+}
+
+private fun KeyData.isAddressPeriod() = label == KeyLabel.PERIOD || label == "." ||
+    code == '.'.code || groupId == KeyData.GROUP_PERIOD
+
+/** Keep at least three regular key widths for space and never shrink another key. */
+internal fun addressPeriodIndex(row: List<KeyData>, defaultWidth: Float): Int {
+    if (defaultWidth <= 0f || row.lastOrNull()?.label != KeyLabel.ACTION) return -1
+    var space = -1
+    var fixed = 0f
+    for ((index, key) in row.withIndex()) {
+        if (key.isAddressPeriod() || key.type == KeyType.PLACEHOLDER || key.label == KeyLabel.ZWNJ)
+            return -1
+        if (key.label == KeyLabel.SPACE) {
+            if (space >= 0 || (key.width != 0f && key.width != -1f)) return -1
+            space = index
+        } else {
+            if (key.width < 0f || !key.width.isFinite()) return -1
+            fixed += if (key.width == 0f) defaultWidth else key.width
+        }
+    }
+    if (space < 0 || fixed + 0.10f + 3f * defaultWidth > 1.00001f) return -1
+    return space + 1
 }

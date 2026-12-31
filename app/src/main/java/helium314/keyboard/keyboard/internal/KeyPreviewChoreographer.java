@@ -11,6 +11,8 @@ import android.view.View;
 import android.view.ViewGroup;
 
 import helium314.keyboard.keyboard.Key;
+import helium314.keyboard.latin.BuildConfig;
+import helium314.keyboard.latin.LabsPreview;
 import helium314.keyboard.latin.common.ColorType;
 import helium314.keyboard.latin.common.Colors;
 import helium314.keyboard.latin.common.CoordinateUtils;
@@ -34,6 +36,13 @@ public final class KeyPreviewChoreographer {
 
     // Free {@link KeyPreviewView} pool that can be used for key preview.
     private final ArrayDeque<KeyPreviewView> mFreeKeyPreviewViews = new ArrayDeque<>();
+    private final PreviewRelease mRelease = "labs".equals(BuildConfig.BUILD_TYPE)
+            ? new PreviewRelease(mFreeKeyPreviewViews) : null;
+
+    public void cancelRelease() {
+        if (mRelease != null) mRelease.cancel();
+    }
+
     // Map from {@link Key} to {@link KeyPreviewView} that is currently being displayed as key
     // preview.
     private final HashMap<Key,KeyPreviewView> mShowingKeyPreviewViews = new HashMap<>();
@@ -65,6 +74,10 @@ public final class KeyPreviewChoreographer {
     }
 
     public void dismissKeyPreview(final Key key) {
+        dismissKeyPreview(key, false);
+    }
+
+    public void dismissKeyPreview(final Key key, final boolean animate) {
         if (key == null) {
             return;
         }
@@ -74,26 +87,35 @@ public final class KeyPreviewChoreographer {
         }
         // Dismiss preview
         mShowingKeyPreviewViews.remove(key);
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) keyPreviewView.finishFirstDraw(false);
         keyPreviewView.setTag(null);
+        if (animate && mRelease != null && mRelease.start(keyPreviewView)) return;
         keyPreviewView.setVisibility(View.INVISIBLE);
         if (keyPreviewView.getScaleX() != 1f || keyPreviewView.getScaleY() != 1f) {
             keyPreviewView.animate().cancel();
             keyPreviewView.setScaleX(1f);
             keyPreviewView.setScaleY(1f);
         }
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) keyPreviewView.markReused();
         mFreeKeyPreviewViews.add(keyPreviewView);
     }
 
     public void placeAndShowKeyPreview(final Key key, final KeyboardIconsSet iconsSet,
             final KeyDrawParams drawParams, final int fullKeyboardViewWidth, final int[] keyboardOrigin,
             final ViewGroup placerView) {
+        final boolean timing = "labs".equals(BuildConfig.BUILD_TYPE) && LabsPreview.INSTANCE.active();
+        final long start = timing ? System.nanoTime() : 0;
         final KeyPreviewView keyPreviewView = getKeyPreviewView(key, placerView);
-        placeKeyPreview(key, keyPreviewView, iconsSet, drawParams, fullKeyboardViewWidth, keyboardOrigin);
+        if (timing) keyPreviewView.beginFirstDraw(start);
+        placeKeyPreview(key, keyPreviewView, iconsSet, drawParams, fullKeyboardViewWidth, keyboardOrigin,
+                timing && LabsPreview.INSTANCE.single());
         showKeyPreview(key, keyPreviewView);
+        if (timing) LabsPreview.INSTANCE.setup(keyPreviewView.wasReused(), System.nanoTime() - start);
     }
 
     private void placeKeyPreview(Key key, KeyPreviewView keyPreviewView, KeyboardIconsSet iconsSet,
-            KeyDrawParams drawParams, int fullKeyboardViewWidth, int[] originCoords) {
+            KeyDrawParams drawParams, int fullKeyboardViewWidth, int[] originCoords,
+            boolean singleMeasure) {
         keyPreviewView.setPreviewVisual(key, iconsSet, drawParams);
         final Colors colors = Settings.getValues().mColors;
         final boolean bubbleAboveKey = colors.getPreviewBubbleAboveKey();
@@ -106,13 +128,19 @@ public final class KeyPreviewChoreographer {
             colors.setKeyPreviewBackground(keyPreviewView, key.getHeight() - mParams.mPreviewOffset);
             mParams.clearGeometry();
         }
-        keyPreviewView.measure(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        int previewWidth = keyPreviewView.getMeasuredWidth();
-        int previewHeight = keyPreviewView.getMeasuredHeight();
+        final Float widthRatio = bubbleAboveKey ? colors.getKeyPreviewWidthRatio() : null;
+        final Float heightRatio = bubbleAboveKey ? colors.getKeyPreviewHeightRatio() : null;
+        final boolean fixedSize = widthRatio != null && heightRatio != null;
+        // A fixed-size bubble overwrites both wrap-content dimensions below.
+        int previewWidth = 0;
+        int previewHeight = 0;
+        if (!singleMeasure || !fixedSize) {
+            keyPreviewView.measure(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            previewWidth = keyPreviewView.getMeasuredWidth();
+            previewHeight = keyPreviewView.getMeasuredHeight();
+        }
         if (bubbleAboveKey) {
-            final Float widthRatio = colors.getKeyPreviewWidthRatio();
-            final Float heightRatio = colors.getKeyPreviewHeightRatio();
-            if (widthRatio != null && heightRatio != null) {
+            if (fixedSize) {
                 // REA fork: the design sizes the bubble from the key it previews instead of from the
                 // preview style's own drawable (35dp, shared with every other theme). The view still
                 // reaches down over the key, so the clipped tail becomes its bottom padding: that is

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="labs_address_title" translatable="false">Period for URLs and email</string>
+    <string name="labs_address_hint" translatable="false">Add a period after space in address fields when the row has room. Keeps your saved layout unchanged.</string>
+    <string name="labs_address_compare" translatable="false">Compare address layouts</string>
+    <string name="labs_address_compare_hint" translatable="false">With the period enabled, randomly show or hide it per field. Compare switches to symbols per field. Lower is better.</string>
+    <string name="labs_address_daily" translatable="false">Daily</string>
+    <string name="labs_address_on" translatable="false">On</string>
+    <string name="labs_address_off" translatable="false">Off</string>
+    <string name="labs_address_result" translatable="false">%1$s · %2$s · %3$d fields · %4$d switches · %5$.2f per field</string>
+    <string name="labs_address_reset" translatable="false">Reset address counters</string>
+</resources>

@@ -44,7 +44,9 @@ import helium314.keyboard.keyboard.internal.NonDistinctMultitouchHelper;
 import helium314.keyboard.keyboard.internal.SlidingKeyInputDrawingPreview;
 import helium314.keyboard.keyboard.internal.TimerHandler;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
+import helium314.keyboard.latin.BuildConfig;
 import helium314.keyboard.latin.LabsKeyBoost;
+import helium314.keyboard.latin.LabsRelease;
 import helium314.keyboard.latin.LabsSpaceTrackpad;
 import helium314.keyboard.latin.LabsTouchOffset;
 import helium314.keyboard.latin.R;
@@ -109,6 +111,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     // Key preview
     private final KeyPreviewDrawParams mKeyPreviewDrawParams;
     private final KeyPreviewChoreographer mKeyPreviewChoreographer;
+    private boolean mFinalFingerUp;
 
     // More keys keyboard
     private final Paint mBackgroundDimAlphaPaint = new Paint(); // todo: not used at all
@@ -308,6 +311,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
      */
     @Override
     public void setKeyboard(@NonNull final Keyboard keyboard) {
+        mKeyPreviewChoreographer.cancelRelease();
         // Remove any pending messages, except dismissing preview and key repeat.
         mTimerHandler.cancelLongPressTimers();
         super.setKeyboard(keyboard);
@@ -371,6 +375,10 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     // Implements {@link DrawingProxy#onKeyPressed(Key,boolean)}.
     @Override
     public void onKeyPressed(@NonNull final Key key, final boolean withPreview) {
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) {
+            mKeyPreviewChoreographer.cancelRelease();
+            LabsRelease.INSTANCE.press(key.getCode() == KeyCode.DELETE);
+        }
         key.onPressed();
         invalidateKey(key);
 
@@ -412,7 +420,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
 
     private void dismissKeyPreview(@NonNull final Key key) {
         if (isHardwareAccelerated() || mColors.getRefinedDark()) {
-            mKeyPreviewChoreographer.dismissKeyPreview(key);
+            mKeyPreviewChoreographer.dismissKeyPreview(key, mFinalFingerUp);
         }
     }
 
@@ -459,6 +467,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         if (showsFloatingPreviewText) {
             mGestureFloatingTextDrawingPreview.setPreviewPosition(tracker);
         }
+        mKeyPreviewChoreographer.cancelRelease();
         mGestureTrailsDrawingPreview.setPreviewPosition(tracker);
     }
 
@@ -484,6 +493,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
 
     @Override
     protected void onDetachedFromWindow() {
+        mKeyPreviewChoreographer.cancelRelease();
         super.onDetachedFromWindow();
         mDrawingPreviewPlacerView.removeAllViews();
     }
@@ -493,6 +503,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     @Nullable
     public PopupKeysPanel showPopupKeysKeyboard(@NonNull final Key key,
                                                 @NonNull final PointerTracker tracker) {
+        mKeyPreviewChoreographer.cancelRelease();
         final PopupKeySpec[] popupKeys = key.getPopupKeys();
         if (popupKeys == null) {
             return null;
@@ -618,11 +629,24 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
                 && PointerTracker.getActivePointerTrackerCount() == 1) {
             return true;
         }
-        tracker.processMotionEvent(event, mKeyDetector);
+        // The tracker also requests animated dismissal during drags, glides and cancellation.
+        // Restrict the fade to a real final lift, with no other pressed preview to obscure.
+        if ("labs".equals(BuildConfig.BUILD_TYPE) && event.getActionMasked() == MotionEvent.ACTION_UP
+                && !mHideKeyTopVisuals && !isShowingPopupKeysPanel()) {
+            mFinalFingerUp = true;
+            try {
+                tracker.processMotionEvent(event, mKeyDetector);
+            } finally {
+                mFinalFingerUp = false;
+            }
+        } else {
+            tracker.processMotionEvent(event, mKeyDetector);
+        }
         return true;
     }
 
     public void cancelAllOngoingEvents() {
+        mKeyPreviewChoreographer.cancelRelease();
         mTimerHandler.cancelAllMessages();
         PointerTracker.setReleasedKeyGraphicsToAllKeys();
         mGestureFloatingTextDrawingPreview.dismissGestureFloatingPreviewText();
@@ -637,6 +661,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     }
 
     public void onHideWindow() {
+        mKeyPreviewChoreographer.cancelRelease();
         onDismissPopupKeysPanel();
         final MainKeyboardAccessibilityDelegate accessibilityDelegate = mAccessibilityDelegate;
         if (accessibilityDelegate != null
@@ -718,6 +743,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         if (mHideKeyTopVisuals == hidden) {
             return;
         }
+        if (hidden) mKeyPreviewChoreographer.cancelRelease();
         mHideKeyTopVisuals = hidden;
         invalidateAllKeys();
     }

@@ -12,6 +12,73 @@ import kotlin.test.assertTrue
 
 class LabsStripTest {
     @Test
+    fun compactUrlTracksOneHeightPerFieldAndRevealsAutofillUntilFieldChange() {
+        var tosses = 0
+        val trial = UrlStripTrial { ++tosses == 1 }
+        trial.measure(600, 130)
+        assertFalse(trial.dirty)
+        trial.start(false)
+        assertTrue(trial.hidden)
+        trial.measure(600, 130)
+        trial.measure(600, 0)
+        trial.measure(610, 0)
+        assertContentEquals(longArrayOf(0, 0, 1, 610), trial.totals)
+        trial.autofill()
+        assertFalse(trial.hidden)
+        trial.stop(false)
+        trial.start(true)
+        assertFalse(trial.hidden)
+        trial.measure(610, 130)
+        trial.stop(true)
+        trial.start(false)
+        trial.measure(610, 0)
+        trial.measure(610, 130)
+        assertContentEquals(longArrayOf(1, 740, 1, 740), trial.totals)
+        assertEquals(2, tosses)
+    }
+
+    @Test
+    fun singleMeasurementNeedsACompleteFixedSizeBubble() {
+        assertTrue(fixedPreview(true, 1.7f, 1.55f))
+        assertFalse(fixedPreview(false, 1.7f, 1.55f))
+        for (invalid in listOf(null, 0f, Float.NaN, Float.POSITIVE_INFINITY, -1f)) {
+            assertFalse(fixedPreview(true, invalid, 1.55f))
+            assertFalse(fixedPreview(true, 1.7f, invalid))
+        }
+    }
+
+    @Test
+    fun previewTimingsSeparateFirstUseAndReuseAndRejectStaleDraws() {
+        var tosses = 0
+        val trial = PreviewTrial { ++tosses == 1 }
+        trial.setup(true, 11000)
+        assertFalse(trial.dirty)
+        trial.start(false)
+        val old = trial.generation
+        trial.setup(false, 200000)
+        trial.finishFrame(old, true, 1000000)
+        trial.stop(false)
+        trial.start(true)
+        assertEquals(1, tosses)
+        trial.finishFrame(old, true, 1000000)
+        trial.setup(true, 90000)
+        trial.finishFrame(trial.generation, false, 800000)
+        trial.stop(true)
+        trial.start(true)
+        assertEquals(2, tosses)
+        trial.setup(true, 50000)
+        trial.finishFrame(trial.generation, true, 900000)
+        assertEquals(1L, trial.counts[true, PreviewMetric.NEW])
+        assertEquals(200L, trial.counts[true, PreviewMetric.NEW_SETUP_US])
+        assertEquals(90L, trial.counts[true, PreviewMetric.SETUP_US])
+        assertEquals(1L, trial.counts[true, PreviewMetric.DRAWN])
+        assertEquals(1L, trial.counts[true, PreviewMetric.MISSED])
+        assertEquals(1000L, trial.counts[true, PreviewMetric.DRAW_US])
+        assertEquals(50L, trial.counts[false, PreviewMetric.SETUP_US])
+        assertEquals(900L, trial.counts[false, PreviewMetric.DRAW_US])
+    }
+
+    @Test
     fun glideSlotsFollowDecoderOrderRegardlessOfFloatingPreviewOrCapitalisation() {
         val layouts = listOf(intArrayOf(-1, -1, -1), intArrayOf(-1, 0, -1),
             intArrayOf(1, 0, -1), intArrayOf(1, 0, 2))

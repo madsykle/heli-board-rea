@@ -866,7 +866,14 @@ public class LatinIME extends InputMethodService implements
     private void onStartInputInternal(EditorInfo editorInfo, boolean restarting) {
         if (mCorrectionUndo != null) mCorrectionUndo.finish();
         finishGlidePreview(false);
-        if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsGlide.INSTANCE.hide(this, !restarting || editorInfo == null);
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) {
+            LabsGlide.INSTANCE.hide(this, !restarting || editorInfo == null);
+            LabsPreview.INSTANCE.hide(this, !restarting || editorInfo == null);
+            LabsUrlStrip.INSTANCE.hide(this, !restarting || editorInfo == null);
+            LabsRelease.INSTANCE.hide(this, !restarting || editorInfo == null);
+            LabsAddress.INSTANCE.hide(this, !restarting || editorInfo == null);
+            LabsEmojiGrid.INSTANCE.hide(this, !restarting || editorInfo == null);
+        }
         super.onStartInput(editorInfo, restarting);
         if (!restarting || editorInfo == null) {
             LabsTouchOffset.INSTANCE.finishField();
@@ -934,6 +941,12 @@ public class LatinIME extends InputMethodService implements
             mCorrectionUndo.start();
             LabsStrip.INSTANCE.onFieldChanged(this, currentSettingsValues, editorInfo);
             LabsGlide.INSTANCE.field(this, currentSettingsValues, editorInfo, restarting);
+            LabsPreview.INSTANCE.field(this, currentSettingsValues, editorInfo, restarting);
+            LabsUrlStrip.INSTANCE.field(this, currentSettingsValues, editorInfo, restarting);
+            LabsRelease.INSTANCE.field(this, currentSettingsValues, editorInfo, restarting);
+            LabsAddress.INSTANCE.field(this, currentSettingsValues, editorInfo, restarting);
+            if (LabsAddress.INSTANCE.needsReload(switcher.getKeyboard())) isDifferentTextField = true;
+            LabsEmojiGrid.INSTANCE.field(this, currentSettingsValues, editorInfo, restarting);
             if (mSuggestionStripView != null) mSuggestionStripView.discardTrialRow();
         }
         LabsAutoCorrectCounters.INSTANCE.onFieldChanged(this, currentSettingsValues);
@@ -1078,7 +1091,14 @@ public class LatinIME extends InputMethodService implements
     void onFinishInputInternal() {
         if (mCorrectionUndo != null) mCorrectionUndo.finish();
         finishGlidePreview(false);
-        if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsGlide.INSTANCE.hide(this, true);
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) {
+            LabsGlide.INSTANCE.hide(this, true);
+            LabsPreview.INSTANCE.hide(this, true);
+            LabsUrlStrip.INSTANCE.hide(this, true);
+            LabsRelease.INSTANCE.hide(this, true);
+            LabsAddress.INSTANCE.hide(this, true);
+            LabsEmojiGrid.INSTANCE.hide(this, true);
+        }
         super.onFinishInput();
         LabsTouchOffset.INSTANCE.finishField();
         if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsStrip.INSTANCE.stop();
@@ -1105,6 +1125,11 @@ public class LatinIME extends InputMethodService implements
         LabsTouchOffset.INSTANCE.onKeyboardHidden();
         if ("labs".equals(BuildConfig.BUILD_TYPE)) {
             LabsGlide.INSTANCE.hide(this, finishingInput);
+            LabsPreview.INSTANCE.hide(this, finishingInput);
+            LabsUrlStrip.INSTANCE.hide(this, finishingInput);
+            LabsRelease.INSTANCE.hide(this, finishingInput);
+            LabsAddress.INSTANCE.hide(this, finishingInput);
+            LabsEmojiGrid.INSTANCE.hide(this, finishingInput);
             LabsStrip.INSTANCE.hide(this);
             if (mSuggestionStripView != null) mSuggestionStripView.discardTrialRow();
         }
@@ -1277,6 +1302,10 @@ public class LatinIME extends InputMethodService implements
             return;
         }
         final int stripHeight = mKeyboardSwitcher.isShowingStripContainer() ? mKeyboardSwitcher.getStripContainer().getHeight() : 0;
+        if ("labs".equals(BuildConfig.BUILD_TYPE) && visibleKeyboardView.isShown()
+                && mKeyboardSwitcher.getMainKeyboardView() != null && mKeyboardSwitcher.getMainKeyboardView().isShown()) {
+            LabsUrlStrip.INSTANCE.measure(visibleKeyboardView.getHeight(), stripHeight);
+        }
         int visibleTopY = inputHeight - visibleKeyboardView.getHeight() - stripHeight;
         if (Settings.getValues().mIsFloatingKeyboard)
             visibleTopY = getResources().getDisplayMetrics().heightPixels;
@@ -1402,6 +1431,8 @@ public class LatinIME extends InputMethodService implements
         // Without this function the inline autofill suggestions will not be visible
         mHandler.cancelResumeSuggestions();
 
+        if ("labs".equals(BuildConfig.BUILD_TYPE) && LabsUrlStrip.INSTANCE.autofill())
+            mKeyboardSwitcher.restoreUrlAutofillStrip();
         mSuggestionStripView.setExternalSuggestionView(inlineSuggestionView, true);
 
         return true;
@@ -1871,8 +1902,6 @@ public class LatinIME extends InputMethodService implements
     }
 
     private void onEmojiSearchDone(Intent intent) {
-        Log.d(EmojiSearchActivityKt.TAG, "after activity closing. isEmojiSearch: " + isEmojiSearch() + ". Intent: " + intent +
-                (intent != null ? ". imeClosed: " + isImeClosed(intent) + ". selected emoji: " + getSelectedEmoji(intent) : ""));
         if (intent != null && EmojiSearchActivity.EMOJI_SEARCH_DONE_ACTION.equals(intent.getAction()) && ! isEmojiSearch()) {
             if (isImeClosed(intent)) {
                 requestHideSelf(0);
@@ -1887,10 +1916,6 @@ public class LatinIME extends InputMethodService implements
 
     private static boolean isImeClosed(Intent intent) {
         return intent.getBooleanExtra(EmojiSearchActivity.IME_CLOSED_KEY, false);
-    }
-
-    private static String getSelectedEmoji(Intent intent) {
-        return intent.getStringExtra(EmojiSearchActivity.EMOJI_KEY);
     }
 
     public boolean isEmojiSearch() {

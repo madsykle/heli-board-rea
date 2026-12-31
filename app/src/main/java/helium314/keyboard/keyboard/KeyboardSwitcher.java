@@ -42,6 +42,9 @@ import helium314.keyboard.keyboard.internal.keyboard_parser.EmojiParserKt;
 import helium314.keyboard.latin.CapsMode;
 import helium314.keyboard.latin.InputView;
 import helium314.keyboard.latin.KeyboardWrapperView;
+import helium314.keyboard.latin.BuildConfig;
+import helium314.keyboard.latin.LabsAddress;
+import helium314.keyboard.latin.LabsUrlStrip;
 import helium314.keyboard.latin.LatinIME;
 import helium314.keyboard.latin.R;
 import helium314.keyboard.latin.RichInputMethodManager;
@@ -238,7 +241,8 @@ public final class KeyboardSwitcher {
             @NonNull final SettingsValues settingsValues,
             @NonNull final KeyboardSwitchState toggleState) {
         final int visibility = isImeSuppressedByHardwareKeyboard(settingsValues, toggleState) ? View.GONE : View.VISIBLE;
-        final int stripVisibility = mLatinIME.hasSuggestionStripView()? View.VISIBLE : View.GONE;
+        final boolean compactUrl = "labs".equals(BuildConfig.BUILD_TYPE) && LabsUrlStrip.INSTANCE.hidden();
+        final int stripVisibility = mLatinIME.hasSuggestionStripView() && !compactUrl ? View.VISIBLE : View.GONE;
         mStripContainer.setVisibility(stripVisibility);
         PointerTracker.switchTo(mKeyboardView);
         mKeyboardView.setVisibility(visibility);
@@ -482,6 +486,12 @@ public final class KeyboardSwitcher {
             return false;
         }
         return mKeyboardView.isShowingPopupKeysPanel();
+    }
+
+    public void restoreUrlAutofillStrip() {
+        if (mMainKeyboardFrame == null || mMainKeyboardFrame.getVisibility() != View.VISIBLE) return;
+        mStripContainer.setVisibility(View.VISIBLE);
+        mSuggestionStripView.setVisibility(View.VISIBLE);
     }
 
     public boolean isShowingStripContainer() {
@@ -770,6 +780,7 @@ public final class KeyboardSwitcher {
             Keyboard oldKeyboard = keyboardView.getKeyboard();
             Keyboard newKeyboard = mKeyboardLayoutSet.getKeyboard(keyboardElement);
             keyboardView.setKeyboard(newKeyboard);
+            if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsAddress.INSTANCE.keyboard(newKeyboard.mId);
             mCurrentInputView.setKeyboardTopPadding(newKeyboard.mTopPadding);
             keyboardView.setKeyPreviewPopupEnabled(currentSettingsValues.mKeyPreviewPopupOn);
             keyboardView.updateShortcutKey(mRichImm.isShortcutImeReady());

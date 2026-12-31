@@ -22,6 +22,7 @@ import androidx.annotation.Nullable;
 import helium314.keyboard.keyboard.Key;
 import helium314.keyboard.keyboard.Keyboard;
 import helium314.keyboard.keyboard.internal.PopupKeySpec;
+import helium314.keyboard.latin.EmojiGridGeometry;
 import helium314.keyboard.latin.settings.Settings;
 
 import java.util.ArrayDeque;
@@ -38,6 +39,7 @@ final class DynamicGridKeyboard extends Keyboard {
     private static final String TAG = DynamicGridKeyboard.class.getSimpleName();
     private final Object mLock = new Object();
 
+    private final boolean mSevenColumns;
     private final int mHorizontalStep;
     private final int mHorizontalGap;
     private final int mVerticalStep;
@@ -52,17 +54,17 @@ final class DynamicGridKeyboard extends Keyboard {
     private final ArrayList<Integer> mEmptyColumnIndices = new ArrayList<>(4);
 
     public static DynamicGridKeyboard ofKeyCount(SharedPreferences prefs, Keyboard templateKeyboard,
-            int maxKeyCount, boolean isRecents, int width) {
-        return new DynamicGridKeyboard(prefs, templateKeyboard, maxKeyCount, isRecents, width, false);
+            int maxKeyCount, boolean isRecents, int width, boolean sevenColumns) {
+        return new DynamicGridKeyboard(prefs, templateKeyboard, maxKeyCount, isRecents, width, false, sevenColumns);
     }
 
     public static DynamicGridKeyboard ofRowCount(SharedPreferences prefs, Keyboard templateKeyboard,
             int maxRowCount, boolean isRecents, int width) {
-        return new DynamicGridKeyboard(prefs, templateKeyboard, maxRowCount, isRecents, width, true);
+        return new DynamicGridKeyboard(prefs, templateKeyboard, maxRowCount, isRecents, width, true, false);
     }
 
     private DynamicGridKeyboard(SharedPreferences prefs, Keyboard templateKeyboard,
-            int maxCount, boolean isRecents, int width, boolean fixedRowCount) {
+            int maxCount, boolean isRecents, int width, boolean fixedRowCount, boolean sevenColumns) {
         super(templateKeyboard);
         // todo: would be better to keep them final and not require width, but how to properly set width of the template keyboard?
         //  an alternative would be to always create the templateKeyboard with full width
@@ -77,7 +79,8 @@ final class DynamicGridKeyboard extends Keyboard {
         mHorizontalGap = (int) (horizontalGap * widthScale);
         mHorizontalStep = (int) ((key0.getWidth() + horizontalGap) * widthScale);
         mVerticalStep = (int) ((key0.getHeight() + mVerticalGap) / Math.sqrt(Settings.getValues().mKeyboardHeightScale));
-        mColumnsNum = mBaseWidth / mHorizontalStep;
+        mSevenColumns = sevenColumns && spacerWidth == 0f && mBaseWidth >= EmojiGridGeometry.COLUMNS;
+        mColumnsNum = mSevenColumns ? EmojiGridGeometry.COLUMNS : mBaseWidth / mHorizontalStep;
         if (spacerWidth > 0)
             setSpacerColumns(spacerWidth);
         mMaxKeyCount = fixedRowCount? maxCount * getOccupiedColumnCount() : maxCount;
@@ -155,6 +158,14 @@ final class DynamicGridKeyboard extends Keyboard {
         }
     }
 
+    // The replacement grid has not been published to the adapter yet.
+    void movePendingTo(final DynamicGridKeyboard replacement) {
+        synchronized (mLock) {
+            replacement.mPendingKeys.addAll(mPendingKeys);
+            mPendingKeys.clear();
+        }
+    }
+
     public void flushPendingRecentKeys() {
         synchronized (mLock) {
             while (!mPendingKeys.isEmpty()) {
@@ -225,7 +236,13 @@ final class DynamicGridKeyboard extends Keyboard {
             int keyY0 = getKeyY0(index);
             int keyX1 = getKeyX1(index);
             int keyY1 = getKeyY1(index);
-            gridKey.updateCoordinates(keyX0, keyY0, keyX1, keyY1);
+            if (mSevenColumns) {
+                // Cover the exact row width, keeping the original glyph centred in each hit box.
+                final int column = index % mColumnsNum;
+                keyX0 = EmojiGridGeometry.edge(column, mBaseWidth);
+                keyX1 = EmojiGridGeometry.edge(column + 1, mBaseWidth);
+            }
+            gridKey.updateCoordinates(keyX0, keyY0, keyX1, keyY1, mSevenColumns);
             index++;
         }
     }
@@ -334,8 +351,9 @@ final class DynamicGridKeyboard extends Keyboard {
             super(originalKey, popupKeys, labelHint, backgroundType);
         }
 
-        public void updateCoordinates(final int x0, final int y0, final int x1, final int y1) {
-            mCurrentX = x0;
+        public void updateCoordinates(final int x0, final int y0, final int x1, final int y1,
+                                      final boolean center) {
+            mCurrentX = center ? (x0 + x1 - getWidth()) / 2 : x0;
             mCurrentY = y0;
             getHitBox().set(x0, y0, x1, y1);
         }

@@ -7,6 +7,7 @@
 package helium314.keyboard.keyboard.internal;
 
 import android.content.Context;
+import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.text.TextPaint;
@@ -18,6 +19,8 @@ import android.widget.TextView;
 
 import helium314.keyboard.keyboard.Key;
 import helium314.keyboard.keyboard.KeyboardTypeface;
+import helium314.keyboard.latin.BuildConfig;
+import helium314.keyboard.latin.LabsPreview;
 import helium314.keyboard.latin.R;
 import helium314.keyboard.latin.common.StringUtilsKt;
 import helium314.keyboard.latin.settings.Settings;
@@ -30,6 +33,33 @@ public class KeyPreviewView extends TextView {
     public static final int POSITION_MIDDLE = 0;
     public static final int POSITION_LEFT = 1;
     public static final int POSITION_RIGHT = 2;
+
+    // Keep each pointer's timing on its own pooled view. No callback retains the originating key.
+    private long mPreviewStart;
+    private long mPreviewGeneration;
+    private boolean mReused;
+
+    void markReused() { mReused = true; }
+    boolean wasReused() { return mReused; }
+
+    void beginFirstDraw(final long start) {
+        finishFirstDraw(false);
+        mPreviewGeneration = LabsPreview.INSTANCE.generation();
+        mPreviewStart = start;
+    }
+
+    void finishFirstDraw(final boolean drawn) {
+        if (mPreviewStart == 0) return;
+        final long elapsed = System.nanoTime() - mPreviewStart;
+        mPreviewStart = 0;
+        LabsPreview.INSTANCE.frame(mPreviewGeneration, drawn, elapsed);
+    }
+
+    @Override
+    protected void onDraw(final Canvas canvas) {
+        super.onDraw(canvas);
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) finishFirstDraw(true);
+    }
 
     private final Rect mBackgroundPadding = new Rect();
     private static final HashSet<String> sNoScaleXTextSet = new HashSet<>();

@@ -88,6 +88,20 @@
     <string name="labs_strip_pill_hint" translatable="false">Highlight a pending correction. Count only runs with a visible correction. Reverts use the existing 3 s window.</string>
     <string name="labs_strip_on" translatable="false">Changed</string>
     <string name="labs_strip_reset" translatable="false">Reset strip counters</string>
+    <string name="labs_url_strip" translatable="false">Compact URL keyboard · A/B</string>
+    <string name="labs_url_strip_hint" translatable="false">In Refined dark portrait mode, hide the suggestion row in half of URL fields. Autofill brings it back. Compare average keyboard height.</string>
+    <string name="labs_url_full" translatable="false">Standard</string>
+    <string name="labs_url_compact" translatable="false">Compact</string>
+    <string name="labs_url_strip_height" translatable="false">%1$s · %2$d fields · %3$d px</string>
+    <string name="labs_url_strip_reset" translatable="false">Reset URL heights</string>
+    <string name="labs_preview_title" translatable="false">Faster key previews · A/B</string>
+    <string name="labs_preview_hint" translatable="false">With Refined dark and key previews on, randomly skip the extra size calculation in half of text fields. Compare average setup and first draw times. Lower is better.</string>
+    <string name="labs_preview_once" translatable="false">One measure</string>
+    <string name="labs_preview_twice" translatable="false">Two measures</string>
+    <string name="labs_preview_setup" translatable="false">%1$s · %2$d reused · %3$s ms setup</string>
+    <string name="labs_preview_new" translatable="false">%1$d new · %2$s ms setup</string>
+    <string name="labs_preview_draw" translatable="false">%1$s ms to first draw · %2$d drawn · %3$d dismissed before draw</string>
+    <string name="labs_preview_reset" translatable="false">Reset preview timings</string>
     <string name="labs_glide_title" translatable="false">Glide typing</string>
     <string name="labs_glide_missing" translatable="false">Glide library unavailable</string>
     <string name="labs_glide_disabled" translatable="false">Library loaded · Glide typing off</string>

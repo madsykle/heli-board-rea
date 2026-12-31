@@ -37,6 +37,10 @@ import helium314.keyboard.latin.LabsGlide
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.JniUtils
 import helium314.keyboard.latin.LabsAutoCorrectCounters
+import helium314.keyboard.latin.LabsPreview
+import helium314.keyboard.latin.LabsUrlStrip
+import helium314.keyboard.latin.PreviewCounts
+import helium314.keyboard.latin.PreviewMetric
 import helium314.keyboard.latin.LabsKeyBoost
 import helium314.keyboard.latin.LabsShadowEval
 import helium314.keyboard.latin.LabsShadowEval.Metric
@@ -81,6 +85,8 @@ fun LabsScreen(
     val strip by LabsStrip.results.collectAsState()
     val undo by LabsUndoStats.results.collectAsState()
     val glide by LabsGlide.results.collectAsState()
+    val preview by LabsPreview.results.collectAsState()
+    val urlHeight by LabsUrlStrip.results.collectAsState()
     val trial by LabsTouchOffset.results.collectAsState()
     val touchStats by LabsTouchOffset.stats.collectAsState()
     val autoCorrectStats by LabsAutoCorrectCounters.stats.collectAsState()
@@ -122,6 +128,8 @@ fun LabsScreen(
         LabsStrip.load(ctx)
         LabsUndoStats.load(ctx)
         LabsGlide.load(ctx)
+        LabsPreview.load(ctx)
+        LabsUrlStrip.load(ctx)
         LabsAutoCorrectCounters.load(ctx)
     }
     SearchSettingsScreen(
@@ -167,6 +175,35 @@ fun LabsScreen(
                             KeyboardSwitcher.getInstance().setThemeNeedsReload()
                         })
                 }
+                item {
+                    SwitchPreference(name = stringResource(R.string.labs_preview_title),
+                        key = LabsPreview.PREF_KEY, default = false,
+                        description = stringResource(R.string.labs_preview_hint),
+                        onCheckedChange = { if (!it) LabsPreview.disable() })
+                    PreviewResults(preview)
+                }
+                if (preview.values.any { it > 0 }) item {
+                    Preference(name = stringResource(R.string.labs_preview_reset),
+                        onClick = { LabsPreview.reset(ctx) })
+                }
+                item { ReleaseControls() }
+                item { AddressControls() }
+                item {
+                    SwitchPreference(name = stringResource(R.string.labs_url_strip),
+                        key = LabsUrlStrip.PREF, default = false,
+                        description = stringResource(R.string.labs_url_strip_hint),
+                        onCheckedChange = { if (!it) LabsUrlStrip.disable() })
+                    for (i in listOf(0, 2)) {
+                        val fields = urlHeight[i]
+                        if (fields > 0L) Text(stringResource(R.string.labs_url_strip_height,
+                            stringResource(if (i == 0) R.string.labs_url_full else R.string.labs_url_compact),
+                            fields, urlHeight[i + 1] / fields), Modifier.padding(horizontal = 12.dp),
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (urlHeight.any { it > 0L }) Preference(name = stringResource(R.string.labs_url_strip_reset),
+                        onClick = { LabsUrlStrip.reset(ctx) })
+                }
+                item { EmojiGridControls() }
             }
             item { PreferenceCategory(stringResource(R.string.labs_strip_title)) }
             item {
@@ -527,6 +564,27 @@ private fun OrderStatsGroup(
         CounterPreference(R.string.labs_order_words, words)
         HitPreference(R.string.labs_order_first_hits, firstHits, words)
         HitPreference(R.string.labs_order_any_hits, anyHits, words)
+    }
+}
+
+@Composable
+private fun PreviewResults(counts: PreviewCounts) {
+    for (single in listOf(false, true)) {
+        fun n(metric: PreviewMetric) = counts[single, metric]
+        val reused = n(PreviewMetric.REUSED)
+        val created = n(PreviewMetric.NEW)
+        if (reused + created == 0L) continue
+        fun mean(total: Long, count: Long) = if (count == 0L) "—"
+            else String.format(Locale.US, "%.2f", total / 1000.0 / count)
+        val label = stringResource(if (single) R.string.labs_preview_once else R.string.labs_preview_twice)
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+            Text(stringResource(R.string.labs_preview_setup, label, reused,
+                mean(n(PreviewMetric.SETUP_US), reused)), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.labs_preview_new, created, mean(n(PreviewMetric.NEW_SETUP_US), created)),
+                style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.labs_preview_draw, mean(n(PreviewMetric.DRAW_US), n(PreviewMetric.DRAWN)),
+                n(PreviewMetric.DRAWN), n(PreviewMetric.MISSED)), style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
 

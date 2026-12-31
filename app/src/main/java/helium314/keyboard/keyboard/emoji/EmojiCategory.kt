@@ -53,6 +53,28 @@ internal class EmojiCategory(private val context: Context, private val layoutSet
         CategoryProperties(Category.EMOTICONS)
     )
 
+    private var sevenColumns = false
+    private var gridWidth = 0
+
+    /** A reused panel can move from an experimental field to an ordinary one. */
+    fun configureGrid(seven: Boolean, width: Int): Boolean {
+        val changed = sevenColumns != seven || (seven && gridWidth != width)
+        if (!changed) return false
+        val recentsId = getCategoryKeyboardMapKey(Category.RECENTS, 0)
+        val previous = categoryKeyboardMap[recentsId]
+        sevenColumns = seven
+        gridWidth = width
+        clearKeyboardCache()
+        if (previous != null) {
+            // startEmojiPalettes already reloads recents. Keep pending picks on their normal
+            // deferred path without an extra read or write when the grid changes.
+            val replacement = recentsGrid(width)
+            previous.movePendingTo(replacement)
+            categoryKeyboardMap[recentsId] = replacement
+        }
+        return true
+    }
+
     private val categoryKeyboardMap = ConcurrentHashMap<Long, DynamicGridKeyboard>()
 
     var currentCategory: Category = defaultCategory
@@ -126,6 +148,11 @@ internal class EmojiCategory(private val context: Context, private val layoutSet
 
     fun reloadRecents() = categoryKeyboardMap[getCategoryKeyboardMapKey(Category.RECENTS, 0)]?.loadRecentKeys(categoryKeyboardMap.values)
 
+    private fun recentsGrid(width: Int) = DynamicGridKeyboard.ofKeyCount(
+        prefs, layoutSet.getKeyboard(KeyboardElement.EMOJI_RECENTS),
+        maxRecentsKeyCount, true, width, sevenColumns
+    )
+
     fun getKeyboard(category: Category, id: Int): DynamicGridKeyboard {
         synchronized(categoryKeyboardMap) {
             val categoryKeyboardMapKey = getCategoryKeyboardMapKey(category, id)
@@ -133,11 +160,7 @@ internal class EmojiCategory(private val context: Context, private val layoutSet
 
             val currentWidth = ResourceUtils.getKeyboardWidth(context, Settings.getValues())
             if (category == Category.RECENTS) {
-                val kbd = DynamicGridKeyboard.ofKeyCount(
-                    prefs,
-                    layoutSet.getKeyboard(KeyboardElement.EMOJI_RECENTS),
-                    maxRecentsKeyCount, category == Category.RECENTS, currentWidth
-                )
+                val kbd = recentsGrid(currentWidth)
                 categoryKeyboardMap[categoryKeyboardMapKey] = kbd
                 kbd.loadRecentKeys(categoryKeyboardMap.values)
                 return kbd
@@ -149,7 +172,7 @@ internal class EmojiCategory(private val context: Context, private val layoutSet
             for (pageId in sortedKeysPages.indices) {
                 val tempKeyboard = DynamicGridKeyboard.ofKeyCount(prefs,
                     layoutSet.getKeyboard(KeyboardElement.EMOJI_RECENTS),
-                    keyCountPerPage, category == Category.RECENTS, currentWidth)
+                    keyCountPerPage, category == Category.RECENTS, currentWidth, sevenColumns)
                 for (emojiKey in sortedKeysPages[pageId]) {
                     if (emojiKey == null) {
                         break
@@ -165,7 +188,7 @@ internal class EmojiCategory(private val context: Context, private val layoutSet
     private fun computeMaxKeyCountPerPage(): Int {
         val tempKeyboard = DynamicGridKeyboard.ofKeyCount(prefs,
             layoutSet.getKeyboard(KeyboardElement.EMOJI_RECENTS),
-            0, true, ResourceUtils.getKeyboardWidth(context, Settings.getValues())
+            0, true, ResourceUtils.getKeyboardWidth(context, Settings.getValues()), sevenColumns
         )
         return MAX_LINE_COUNT_PER_PAGE * tempKeyboard.occupiedColumnCount
     }

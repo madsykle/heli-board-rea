@@ -41,6 +41,9 @@ import helium314.keyboard.keyboard.internal.KeyVisualAttributes;
 import helium314.keyboard.keyboard.internal.keyboard_parser.EmojiParserKt;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
 import helium314.keyboard.latin.AudioAndHapticFeedbackManager;
+import helium314.keyboard.latin.BuildConfig;
+import helium314.keyboard.latin.LabsEmojiGrid;
+import helium314.keyboard.latin.EmojiGridGeometry;
 import helium314.keyboard.latin.dictionary.Dictionary;
 import helium314.keyboard.latin.dictionary.DictionaryFactory;
 import helium314.keyboard.latin.R;
@@ -79,6 +82,12 @@ public final class EmojiPalettesView extends LinearLayout
 
     private final class PagerAdapter extends RecyclerView.Adapter<PagerViewHolder> {
         private boolean mInitialized;
+        private boolean mRestoreGridPage;
+
+        void gridChanged() {
+            mRestoreGridPage = true;
+            notifyDataSetChanged();
+        }
         private final Map<Integer, RecyclerView> mViews = new HashMap<>(mEmojiCategory.getShownCategories().size());
 
         private PagerAdapter(ViewPager2 pager) {
@@ -136,7 +145,12 @@ public final class EmojiPalettesView extends LinearLayout
                 EmojiPalettesView.this
             ));
 
-            if (! mInitialized) {
+            if (mRestoreGridPage && holder.mCategoryId == mEmojiCategory.getCurrentCategory().ordinal()) {
+                recyclerView.scrollToPosition(EmojiGridGeometry.page(mEmojiCategory.getCurrentCategoryPageId(),
+                        mEmojiCategory.getCurrentCategoryPageCount()));
+                mRestoreGridPage = false;
+                mInitialized = true;
+            } else if (!mInitialized && !mRestoreGridPage) {
                 recyclerView.scrollToPosition(mEmojiCategory.getCurrentCategoryPageId());
                 mInitialized = true;
             }
@@ -311,6 +325,8 @@ public final class EmojiPalettesView extends LinearLayout
      */
     @Override
     public void onReleaseKey(final Key key) {
+        if ("labs".equals(BuildConfig.BUILD_TYPE) && key.getCode() != KeyCode.UNSPECIFIED)
+            LabsEmojiGrid.INSTANCE.pick();
         addRecentKey(key);
         final int code = key.getCode();
         if (code == KeyCode.MULTIPLE_CODE_POINTS) {
@@ -361,6 +377,13 @@ public final class EmojiPalettesView extends LinearLayout
 
     public void startEmojiPalettes(final KeyVisualAttributes keyVisualAttr,
                final EditorInfo editorInfo, final KeyboardActionListener keyboardActionListener) {
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) {
+            final boolean seven = LabsEmojiGrid.INSTANCE.open(getContext());
+            if (mEmojiCategory.configureGrid(seven, ResourceUtils.getKeyboardWidth(getContext(), Settings.getValues()))
+                    && initialized) {
+                ((PagerAdapter) mPager.getAdapter()).gridChanged();
+            }
+        }
         initialize();
 
         setupBottomRowKeyboard(editorInfo, keyboardActionListener);
@@ -419,7 +442,15 @@ public final class EmojiPalettesView extends LinearLayout
         // setting width does not do anything, so we have some workaround in EmojiCategoryPageIndicatorView
     }
 
+    @Override
+    protected void onVisibilityChanged(@NonNull View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if ("labs".equals(BuildConfig.BUILD_TYPE) && visibility != VISIBLE)
+            LabsEmojiGrid.INSTANCE.close();
+    }
+
     public void stopEmojiPalettes() {
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsEmojiGrid.INSTANCE.close();
         if (!initialized) return;
         getRecentsKeyboard().flushPendingRecentKeys();
     }
