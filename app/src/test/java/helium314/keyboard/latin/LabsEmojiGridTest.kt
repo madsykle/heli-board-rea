@@ -55,7 +55,7 @@ class LabsEmojiGridTest {
         assertEquals(1L, totals.closedEmpty(GridArm.DAILY))
         assertEquals(1L, totals.picked(GridArm.DAILY))
         assertEquals(1, totals.medianBin(GridArm.DAILY))
-        assertEquals(-1, totals.medianBin(GridArm.SEVEN))
+        assertEquals(-1, totals.medianBin(GridArm.CHANGED))
     }
 
     @Test
@@ -75,8 +75,8 @@ class LabsEmojiGridTest {
         }
         trial.stop()
         assertFalse(trial.open(100))
-        assertEquals(2, trial.totals.medianBin(GridArm.SEVEN))
-        assertEquals(3L, trial.totals.picked(GridArm.SEVEN))
+        assertEquals(2, trial.totals.medianBin(GridArm.CHANGED))
+        assertEquals(3L, trial.totals.picked(GridArm.CHANGED))
         assertEquals(0L, trial.totals.opened(GridArm.DAILY))
     }
 }

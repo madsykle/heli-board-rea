@@ -5,6 +5,9 @@
  */
 package helium314.keyboard.latin.suggestions
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
@@ -46,6 +49,7 @@ import helium314.keyboard.latin.LabsDarkStyle
 import helium314.keyboard.latin.LabsGlide
 import helium314.keyboard.latin.glideSlots
 import helium314.keyboard.latin.LabsStrip
+import helium314.keyboard.latin.LabsToolbarMotion
 import helium314.keyboard.latin.LabsUndoStats
 import helium314.keyboard.latin.drawCorrectionPill
 import helium314.keyboard.latin.LabsSuggestionOrder
@@ -196,6 +200,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private val defaultToolbarBackground: Drawable = toolbarExpandKey.background
     private val enabledToolKeyBackground = GradientDrawable()
     private var direction = 1 // 1 if LTR, -1 if RTL
+    private var toolbarToken = 0L
+    private var incomingRow: View? = null
+    private var toolbarAnimator: ValueAnimator? = null
+    private val clearToolbarMotion: () -> Unit = { endToolbarMotion() }
     private var undoChip: TextView? = null
     private var undoDismiss: Runnable? = null
 
@@ -322,6 +330,15 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     fun setToolbarVisibility(toolbarVisible: Boolean) {
+        if (toolbarToken != 0L && toolbarVisible != toolbarContainer.isVisible) {
+            endToolbarMotion()
+            withoutStripTransition { applyToolbarVisibility(toolbarVisible) }
+            return
+        }
+        applyToolbarVisibility(toolbarVisible)
+    }
+
+    private fun applyToolbarVisibility(toolbarVisible: Boolean) {
         if (toolbarVisible) dismissCorrectionUndo()
         pinnedKeys.isVisible = !toolbarVisible
         suggestionsStrip.isVisible = !toolbarVisible
@@ -336,6 +353,64 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         if (trailingTools) {
             toolbarExpandKey.setImageDrawable(if (toolbarVisible) closeToolsIcon else toolbarArrowIcon)
         } else toolbarExpandKey.scaleX = (if (toolbarVisible) -1f else 1f) * direction
+    }
+
+    private fun toggleToolbar() {
+        val show = !toolbarContainer.isVisible
+        if (BuildConfig.BUILD_TYPE != "labs" || !trailingTools || !isShown ||
+            isExternalSuggestionVisible || !LabsToolbarMotion.enabled()) {
+            setToolbarVisibility(show)
+            return
+        }
+        val initial = if (toolbarAnimator == null) 0.70f
+            else (if (show) suggestionsStrip else toolbarContainer).alpha.coerceIn(0.70f, 1f)
+        endToolbarMotion()
+        val token = LabsToolbarMotion.begin(clearToolbarMotion)
+        // Remove outgoing controls from layout and accessibility before revealing the incoming row.
+        withoutStripTransition { applyToolbarVisibility(show) }
+        if (token == 0L) return
+        toolbarToken = token
+        val row = if (show) toolbarContainer else suggestionsStrip
+        incomingRow = row
+        if (!LabsToolbarMotion.reveal) return
+        fun paint(progress: Float) {
+            row.alpha = progress
+            if (!show) pinnedKeys.alpha = progress
+            // The closed glyph includes a divider. Leave it upright and keep the hit box fixed.
+            toolbarExpandKey.imageAlpha = (255 * progress).toInt()
+        }
+        paint(initial)
+        val animator = ValueAnimator.ofFloat(initial, 1f)
+        toolbarAnimator = animator
+        animator.duration = 100L
+        animator.addUpdateListener { if (toolbarToken == token) paint(it.animatedValue as Float) }
+        animator.addListener(object : AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: Animator) {
+                if (toolbarToken != token) return
+                paint(1f)
+                toolbarAnimator = null
+                LabsToolbarMotion.complete(token)
+                if (incomingRow == null) endToolbarMotion()
+            }
+        })
+        animator.start()
+    }
+
+    private fun endToolbarMotion() {
+        val token = toolbarToken
+        if (token == 0L) return
+        toolbarToken = 0L
+        incomingRow = null
+        toolbarAnimator?.let {
+            it.cancel()
+            toolbarAnimator = null
+            toolbarContainer.alpha = 1f
+            suggestionsStrip.alpha = 1f
+            pinnedKeys.alpha = 1f
+            toolbarExpandKey.imageAlpha = 255
+        }
+        LabsToolbarMotion.cancel(token)
+        LabsToolbarMotion.detach(clearToolbarMotion)
     }
 
     /** The controller owns field eligibility, the deadline and the final editor check.
@@ -497,6 +572,13 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             }
         }
         super.dispatchDraw(canvas)
+        incomingRow?.let { row ->
+            if (row.isShown && row.width > 0 && row.height > 0 && row.alpha > 0f) {
+                LabsToolbarMotion.drawn(toolbarToken)
+                incomingRow = null
+                if (toolbarAnimator == null) endToolbarMotion()
+            }
+        }
         if (measureGlide && suggestionsStrip.isShown && suggestionsStrip.alpha > 0f && !toolbarContainer.isVisible) {
             val center = wordViews[1]
             if (center.parent === suggestionsStrip && center.tag == 0 && center.isShown &&
@@ -525,6 +607,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     fun setExternalSuggestionView(view: View?, addCloseButton: Boolean) {
+        endToolbarMotion()
         dismissCorrectionUndo()
         clear()
         isExternalSuggestionVisible = true
@@ -562,6 +645,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     // overrides: necessarily public, but not used from outside
 
     override fun onSharedPreferenceChanged(prefs: SharedPreferences, key: String?) {
+        if (BuildConfig.BUILD_TYPE == "labs" && (key == Settings.PREF_ALWAYS_INCOGNITO_MODE ||
+                key == LabsToolbarMotion.PREF_KEY || key == LabsDarkStyle.PREF_KEY)) LabsToolbarMotion.disable()
         if (key == Settings.PREF_ALWAYS_INCOGNITO_MODE) {
             discardGlideRow()
             dismissCorrectionUndo()
@@ -579,7 +664,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     override fun onVisibilityChanged(view: View, visibility: Int) {
         super.onVisibilityChanged(view, visibility)
-        if (visibility != VISIBLE) dismissCorrectionUndo()
+        if (visibility != VISIBLE) {
+            endToolbarMotion()
+            dismissCorrectionUndo()
+        }
         if (view !== this) return
         val mode = if (trailingTools) Settings.getValues().mToolbarMode else null
         val showTools = toolbarOnStripReturn(visibility == VISIBLE, mode)
@@ -608,10 +696,14 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)
-        if (visibility != VISIBLE) dismissCorrectionUndo()
+        if (visibility != VISIBLE) {
+            endToolbarMotion()
+            dismissCorrectionUndo()
+        }
     }
 
     override fun onDetachedFromWindow() {
+        endToolbarMotion()
         dismissCorrectionUndo()
         super.onDetachedFromWindow()
         dismissMoreSuggestionsPanel()
@@ -647,7 +739,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
         AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, this, HapticEvent.KEY_PRESS)
         if (view === toolbarExpandKey) {
-            setToolbarVisibility(toolbarContainer.visibility != VISIBLE)
+            toggleToolbar()
         }
 
         // tag for word views is set in SuggestionStripLayoutHelper (setupWordViewsTextAndColor, layoutPunctuationSuggestions)

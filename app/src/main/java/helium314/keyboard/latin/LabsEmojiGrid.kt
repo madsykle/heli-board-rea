@@ -23,10 +23,13 @@ internal fun emojiGridEligible(portrait: Boolean, split: Boolean, spacer: Float,
                               oneHanded: Boolean, widthDp: Int) =
     portrait && !split && spacer == 0f && !floating && !oneHanded && widthDp >= 320
 
-internal enum class GridArm { DAILY, ORIGINAL, SEVEN }
+internal enum class GridArm { DAILY, ORIGINAL, CHANGED }
 
-internal class GridTotals(val values: LongArray = LongArray(GridArm.entries.size * 7)) {
+internal class GridTotals(val values: LongArray = LongArray(GridArm.entries.size * 8)) {
     private fun base(arm: GridArm) = arm.ordinal * 7
+    // Keep the original seven counters per arm in their shipped positions.
+    fun searchIndex(arm: GridArm) = GridArm.entries.size * 7 + arm.ordinal
+    fun searches(arm: GridArm) = values[searchIndex(arm)]
     fun opened(arm: GridArm) = values[base(arm)]
     fun closedEmpty(arm: GridArm) = values[base(arm) + 1]
     fun picked(arm: GridArm) = (2..6).sumOf { values[base(arm) + it] }
@@ -55,7 +58,7 @@ internal class GridTrial(private val toss: () -> Boolean = { Random.nextBoolean(
     fun field(compare: Boolean, restarting: Boolean) {
         close()
         if (restarting && arm != null && (arm != GridArm.DAILY) == compare) return
-        arm = if (!compare) GridArm.DAILY else if (toss()) GridArm.SEVEN else GridArm.ORIGINAL
+        arm = if (!compare) GridArm.DAILY else if (toss()) GridArm.CHANGED else GridArm.ORIGINAL
     }
 
     fun open(now: Long): Boolean {
@@ -82,6 +85,13 @@ internal class GridTrial(private val toss: () -> Boolean = { Random.nextBoolean(
         openedAt = -2L
     }
 
+    fun search() {
+        val current = arm ?: return
+        if (openedAt < 0) return
+        totals.values[totals.searchIndex(current)]++
+        openedAt = -2L
+    }
+
     fun close() {
         if (openedAt >= 0) arm?.let { totals.record(it, 1) }
         openedAt = -1L
@@ -95,10 +105,12 @@ internal class GridTrial(private val toss: () -> Boolean = { Random.nextBoolean(
     fun saved() { dirty = false }
 }
 
-object LabsEmojiGrid {
-    const val PREF = "labs_emoji_seven"
-    const val COMPARE = "labs_emoji_compare"
-    private const val PREFIX = LabsStrip.COUNTER_PREFIX + "emoji_grid_"
+object LabsEmojiGrid : EmojiPanelExperiment("labs_emoji_seven", "labs_emoji_compare", "emoji_grid_")
+
+abstract class EmojiPanelExperiment internal constructor(
+    val preference: String, val comparePreference: String, namespace: String,
+) {
+    private val prefix = LabsStrip.COUNTER_PREFIX + namespace
     private val trial = GridTrial()
     internal val results = MutableStateFlow(GridTotals())
     private var loaded = false
@@ -109,7 +121,7 @@ object LabsEmojiGrid {
         val values = trial.totals.values
         if (!loaded) {
             val prefs = context.prefs()
-            for (i in values.indices) values[i] = prefs.getLong("$PREFIX$i", 0L)
+            for (i in values.indices) values[i] = prefs.getLong("$prefix$i", 0L)
             loaded = true
         }
         results.value = GridTotals(values.copyOf())
@@ -118,7 +130,7 @@ object LabsEmojiGrid {
     private fun save(context: Context) {
         val values = trial.totals.values
         context.prefs().edit {
-            values.forEachIndexed { i, value -> putLong("$PREFIX$i", value) }
+            values.forEachIndexed { i, value -> putLong("$prefix$i", value) }
         }
         results.value = GridTotals(values.copyOf())
         trial.saved()
@@ -145,16 +157,22 @@ object LabsEmojiGrid {
         if (!supported(context, settings) || !touchFieldEligible(settings.mIncognitoModeEnabled,
                 attrs.mIsPasswordField, attrs.mNoLearning, editor.inputType, editor.imeOptions)) return stop()
         val prefs = context.prefs()
-        if (!prefs.getBoolean(PREF, false) ||
+        if (!prefs.getBoolean(preference, false) ||
             KeyboardTheme.getCurrentColorThemeName(context) != KeyboardTheme.THEME_IOS27) return stop()
         if (!loaded) load(context)
-        trial.field(prefs.getBoolean(COMPARE, false), restarting)
+        trial.field(prefs.getBoolean(comparePreference, false), restarting)
         showing = true
     }
 
+    fun available(context: Context) = showing && supported(context, Settings.getValues())
+
     fun open(context: Context): Boolean {
-        if (!showing || !supported(context, Settings.getValues())) return false
+        if (!available(context)) return false
         return trial.open(SystemClock.uptimeMillis())
+    }
+
+    protected fun searchStarted() {
+        if (showing && !Settings.getValues().mIncognitoModeEnabled) trial.search()
     }
 
     fun pick() {

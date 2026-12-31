@@ -8,6 +8,52 @@ import kotlin.test.assertTrue
 
 class LabsSpaceTrackpadTest {
     @Test
+    fun smallWobbleKeepsProgressAndDeliberateTurnLosesNoDistance() {
+        val steps = LabsTrackpadSteps(22, 55, 1_000_000f)
+        steps.addSteady(21, 0)
+        steps.addSteady(0, 3)
+        steps.addSteady(0, 0)
+        assertEquals(1, steps.addSteady(1, 0).horizontal)
+        steps.addSteady(0, -2)
+        steps.addSteady(0, -2)
+        assertEquals(-1, steps.addSteady(0, -51).vertical)
+        steps.reset()
+        steps.addSteady(2, 0)
+        assertEquals(1, steps.addSteady(20, 0).horizontal)
+        steps.reset()
+        steps.add(21, 0)
+        steps.add(0, 1)
+        assertEquals(0, steps.add(1, 0).horizontal)
+    }
+
+    @Test
+    fun trackpadTrialsKeepIndependentFieldArmsAndCountOncePerHold() {
+        var tosses = 0
+        val trial = TrackpadTrial { ++tosses == 1 }
+        val mask = TrackpadOption.STEADY.bit or TrackpadOption.CUE.bit
+        trial.field(mask, false)
+        trial.begin()
+        trial.begin()
+        assertTrue(trial.uses(TrackpadOption.STEADY))
+        assertFalse(trial.uses(TrackpadOption.CUE))
+        trial.step(0, 0)
+        trial.step(2, 0)
+        trial.step(-1, 0)
+        trial.step(1, 0)
+        trial.end()
+        trial.field(mask, true)
+        trial.begin()
+        trial.end()
+        assertEquals(2, tosses)
+        assertEquals(listOf(2L, 1L, 1L), trial.totals.slice(3..5))
+        assertEquals(listOf(2L, 1L, 1L), trial.totals.slice(6..8))
+        trial.field(0, false)
+        trial.begin()
+        trial.step(0, 1)
+        assertEquals(8L, trial.totals.sum())
+    }
+
+    @Test
     fun spaceTimeoutUsesTrackpadOnlyForPopupFreeSpace() {
         assertEquals(350, LabsSpaceTrackpad.spaceTimeout(300, true, false))
         assertEquals(450, LabsSpaceTrackpad.spaceTimeout(300, true, true))

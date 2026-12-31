@@ -4,6 +4,8 @@ package helium314.keyboard.keyboard;
 import android.os.SystemClock;
 
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
+import helium314.keyboard.latin.BuildConfig;
+import helium314.keyboard.latin.LabsTrackpadFeedback;
 import helium314.keyboard.latin.LabsTrackpadSteps;
 import helium314.keyboard.latin.common.Constants;
 import helium314.keyboard.latin.settings.Settings;
@@ -184,7 +186,10 @@ public class TouchpadHandler {
         int deltaY = y - mTouchpadLastY;
         mTouchpadLastX = x;
         mTouchpadLastY = y;
-        LabsTrackpadSteps.Steps steps = mLabsSteps.add(deltaX, deltaY);
+        final boolean labs = "labs".equals(BuildConfig.BUILD_TYPE);
+        final LabsTrackpadSteps.Steps steps = labs && LabsTrackpadFeedback.INSTANCE.steady()
+                ? mLabsSteps.addSteady(deltaX, deltaY) : mLabsSteps.add(deltaX, deltaY);
+        if (labs) LabsTrackpadFeedback.INSTANCE.step(steps.getHorizontal(), steps.getVertical());
         emitLabsSteps(steps.getHorizontal(), KeyCode.ARROW_RIGHT, KeyCode.ARROW_LEFT);
         emitLabsSteps(steps.getVertical(), KeyCode.ARROW_DOWN, KeyCode.ARROW_UP);
     }

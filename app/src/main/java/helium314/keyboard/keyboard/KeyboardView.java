@@ -31,6 +31,8 @@ import helium314.keyboard.keyboard.emoji.EmojiPageKeyboardView;
 import helium314.keyboard.keyboard.internal.KeyDrawParams;
 import helium314.keyboard.keyboard.internal.KeyVisualAttributes;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
+import helium314.keyboard.latin.BuildConfig;
+import helium314.keyboard.latin.LabsDimGo;
 import helium314.keyboard.latin.R;
 import helium314.keyboard.latin.common.ColorType;
 import helium314.keyboard.latin.common.Colors;
@@ -415,6 +417,12 @@ public class KeyboardView extends View {
 
         // Draw key label.
         final Keyboard keyboard = getKeyboard();
+        // The action still dispatches normally. Only the glyph changes on a verified empty URL.
+        if ("labs".equals(BuildConfig.BUILD_TYPE) && key.getCode() == Constants.CODE_ENTER
+                && this instanceof MainKeyboardView && key.hasActionKeyBackground() && key.isEnabled()
+                && keyboard != null && LabsDimGo.INSTANCE.dim(keyboard.mId)) {
+            params.mAnimAlpha = 166;
+        }
         final Drawable icon = (keyboard == null) ? null
                 : key.getIcon(keyboard.mIconsSet, params.mAnimAlpha);
         float labelX = centerX;

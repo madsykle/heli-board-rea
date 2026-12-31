@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import helium314.keyboard.latin.BuildConfig
+import helium314.keyboard.latin.EmojiPanelExperiment
 import helium314.keyboard.latin.GridArm
 import helium314.keyboard.latin.LabsEmojiGrid
 import helium314.keyboard.latin.R
@@ -22,16 +23,24 @@ import helium314.keyboard.settings.preferences.SwitchPreference
 
 @Composable
 internal fun EmojiGridControls() {
+    EmojiTrialControls(LabsEmojiGrid, R.string.labs_grid_title, R.string.labs_grid_hint,
+        R.string.labs_grid_compare, R.string.labs_grid_compare_hint, R.string.labs_grid_seven,
+        R.string.labs_grid_reset)
+}
+
+@Composable
+internal fun EmojiTrialControls(experiment: EmojiPanelExperiment, title: Int, hint: Int,
+                               comparison: Int, comparisonHint: Int, changed: Int, reset: Int) {
     if (BuildConfig.BUILD_TYPE != "labs") return
     val context = LocalContext.current
-    val totals by LabsEmojiGrid.results.collectAsState()
-    LaunchedEffect(context) { LabsEmojiGrid.load(context) }
-    SwitchPreference(name = stringResource(R.string.labs_grid_title),
-        key = LabsEmojiGrid.PREF, default = false, description = stringResource(R.string.labs_grid_hint),
-        onCheckedChange = { LabsEmojiGrid.stop() })
-    SwitchPreference(name = stringResource(R.string.labs_grid_compare),
-        key = LabsEmojiGrid.COMPARE, default = false, description = stringResource(R.string.labs_grid_compare_hint),
-        onCheckedChange = { LabsEmojiGrid.stop() })
+    val totals by experiment.results.collectAsState()
+    LaunchedEffect(context) { experiment.load(context) }
+    SwitchPreference(name = stringResource(title),
+        key = experiment.preference, default = false, description = stringResource(hint),
+        onCheckedChange = { experiment.stop() })
+    SwitchPreference(name = stringResource(comparison),
+        key = experiment.comparePreference, default = false, description = stringResource(comparisonHint),
+        onCheckedChange = { experiment.stop() })
     if (totals.values.none { it > 0 }) return
     val times = context.resources.getStringArray(R.array.labs_grid_times)
     Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
@@ -40,13 +49,15 @@ internal fun EmojiGridControls() {
             val label = when (arm) {
                 GridArm.DAILY -> R.string.labs_grid_daily
                 GridArm.ORIGINAL -> R.string.labs_grid_original
-                GridArm.SEVEN -> R.string.labs_grid_seven
+                GridArm.CHANGED -> changed
             }
             Text(stringResource(R.string.labs_grid_median, stringResource(label),
                 times.getOrNull(totals.medianBin(arm)) ?: "—"), style = MaterialTheme.typography.titleSmall)
             Text(stringResource(R.string.labs_grid_results, totals.opened(arm), totals.picked(arm),
                 totals.closedEmpty(arm)), style = MaterialTheme.typography.bodySmall)
+            if (totals.searches(arm) > 0) Text(stringResource(R.string.labs_navigation_searches,
+                totals.searches(arm)), style = MaterialTheme.typography.bodySmall)
         }
     }
-    Preference(name = stringResource(R.string.labs_grid_reset), onClick = { LabsEmojiGrid.reset(context) })
+    Preference(name = stringResource(reset), onClick = { experiment.reset(context) })
 }

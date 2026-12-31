@@ -56,7 +56,7 @@ jobs:
 
       # These tests use only synthetic n-grams and pure trackpad math, never private data.
       - name: Run Labs unit tests
-        run: ./gradlew testDebugUnitTest --tests helium314.keyboard.latin.LabsShadowModelTest --tests helium314.keyboard.latin.LabsSpaceTrackpadTest --tests helium314.keyboard.latin.LabsTouchOffsetTest --tests helium314.keyboard.latin.LabsAutoCorrectCountersTest --tests helium314.keyboard.latin.LabsStripTest --tests helium314.keyboard.latin.LabsReleaseTest --tests helium314.keyboard.latin.LabsAddressTest --tests helium314.keyboard.latin.LabsEmojiGridTest --stacktrace
+        run: ./gradlew testDebugUnitTest --tests helium314.keyboard.latin.LabsShadowModelTest --tests helium314.keyboard.latin.LabsSpaceTrackpadTest --tests helium314.keyboard.latin.LabsTouchOffsetTest --tests helium314.keyboard.latin.LabsAutoCorrectCountersTest --tests helium314.keyboard.latin.LabsStripTest --tests helium314.keyboard.latin.LabsReleaseTest --tests helium314.keyboard.latin.LabsAddressTest --tests helium314.keyboard.latin.LabsEmojiGridTest --tests helium314.keyboard.latin.LabsDimGoTest --tests helium314.keyboard.latin.LabsEmojiNavigationTest --tests helium314.keyboard.latin.LabsToolbarMotionTest --stacktrace
 
       - name: Decode signing keystore
         env:

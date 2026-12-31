@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.latin
+
+import android.content.Context
+import android.os.Build
+import android.view.inputmethod.EditorInfo
+import androidx.core.content.edit
+import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.settings.SettingsValues
+import helium314.keyboard.latin.utils.prefs
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlin.random.Random
+
+internal enum class TrackpadOption(val pref: String) {
+    STEADY("labs_trackpad_steady"), CUE("labs_trackpad_cue");
+    val bit get() = 1 shl ordinal
+}
+
+internal class TrackpadTrial(private val toss: () -> Boolean = { Random.nextBoolean() }) {
+    // Each arm counts activations, gestures with movement and gestures with a reversal.
+    val totals = LongArray(TrackpadOption.entries.size * 6)
+    private var enabled = 0
+    private var applied = 0
+    private var held = false
+    private var moved = false
+    private var reversed = false
+    private var previousX = 0
+    private var previousY = 0
+    var dirty = false
+        private set
+
+    fun field(mask: Int, restarting: Boolean) {
+        end()
+        if (restarting && mask == enabled) return
+        enabled = mask
+        applied = 0
+        for (option in TrackpadOption.entries)
+            if (mask and option.bit != 0 && toss()) applied = applied or option.bit
+    }
+
+    fun active() = enabled != 0
+    fun uses(option: TrackpadOption) = held && applied and option.bit != 0
+    fun begin() {
+        if (!active() || held) return
+        held = true
+        count(0)
+    }
+
+    fun step(x: Int, y: Int) {
+        if (!held || (x == 0 && y == 0)) return
+        if (!moved) {
+            moved = true
+            count(1)
+        }
+        if (!reversed && (previousX * x < 0 || previousY * y < 0)) {
+            reversed = true
+            count(2)
+        }
+        previousX = x.compareTo(0)
+        previousY = y.compareTo(0)
+    }
+
+    fun end() {
+        held = false
+        moved = false
+        reversed = false
+        previousX = 0
+        previousY = 0
+    }
+
+    private fun count(offset: Int) {
+        for (option in TrackpadOption.entries) {
+            if (enabled and option.bit == 0) continue
+            val base = option.ordinal * 6 + if (uses(option)) 3 else 0
+            totals[base + offset]++
+        }
+        dirty = true
+    }
+    fun saved() { dirty = false }
+}
+
+object LabsTrackpadFeedback {
+    private const val PREFIX = LabsStrip.COUNTER_PREFIX + "trackpad_"
+    private val trial = TrackpadTrial()
+    internal val results = MutableStateFlow(trial.totals.copyOf())
+    private var loaded = false
+    private var showing = false
+
+    internal fun load(context: Context) {
+        if (BuildConfig.BUILD_TYPE != "labs") return
+        if (!loaded) {
+            val prefs = context.prefs()
+            for (i in trial.totals.indices) trial.totals[i] = prefs.getLong("$PREFIX$i", 0L)
+            loaded = true
+        }
+        results.value = trial.totals.copyOf()
+    }
+
+    fun field(context: Context, settings: SettingsValues, editor: EditorInfo, restarting: Boolean) {
+        if (BuildConfig.BUILD_TYPE != "labs") return
+        val attrs = settings.mInputAttributes
+        if (!LabsSpaceTrackpad.isEnabled() || !touchFieldEligible(settings.mIncognitoModeEnabled,
+                attrs.mIsPasswordField, attrs.mNoLearning, editor.inputType, editor.imeOptions)) return disable()
+        val prefs = context.prefs()
+        var mask = 0
+        if (prefs.getBoolean(TrackpadOption.STEADY.pref, false)) mask = TrackpadOption.STEADY.bit
+        if (Build.VERSION.SDK_INT >= 30 && settings.mVibrateOn && prefs.getBoolean(TrackpadOption.CUE.pref, false))
+            mask = mask or TrackpadOption.CUE.bit
+        if (mask == 0) return disable()
+        if (!loaded) load(context)
+        trial.field(mask, restarting)
+        showing = true
+    }
+
+    private fun active(): Boolean {
+        if (!showing) return false
+        if (LabsSpaceTrackpad.isEnabled() && !Settings.getValues().mIncognitoModeEnabled) return true
+        disable()
+        return false
+    }
+
+    fun begin(): Boolean {
+        if (!active()) return false
+        trial.begin()
+        return trial.uses(TrackpadOption.CUE)
+    }
+    fun steady() = active() && trial.uses(TrackpadOption.STEADY)
+    fun step(x: Int, y: Int) { if (active()) trial.step(x, y) }
+    fun end() { if (showing) trial.end() }
+    fun disable() {
+        showing = false
+        trial.field(0, false)
+    }
+
+    fun hide(context: Context, finished: Boolean) {
+        showing = false
+        if (finished) disable() else trial.end()
+        if (trial.dirty) save(context)
+    }
+
+    private fun save(context: Context) {
+        context.prefs().edit {
+            trial.totals.forEachIndexed { i, n -> putLong("$PREFIX$i", n) }
+        }
+        trial.saved()
+        results.value = trial.totals.copyOf()
+    }
+
+    internal fun reset(context: Context) {
+        if (BuildConfig.BUILD_TYPE != "labs") return
+        disable()
+        trial.totals.fill(0)
+        save(context)
+    }
+}

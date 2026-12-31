@@ -187,7 +187,10 @@ fun LabsScreen(
                         onClick = { LabsPreview.reset(ctx) })
                 }
                 item { ReleaseControls() }
+                item { TrackpadFeedbackControls() }
+                item { ToolbarMotionControls() }
                 item { AddressControls() }
+                item { DimGoControls() }
                 item {
                     SwitchPreference(name = stringResource(R.string.labs_url_strip),
                         key = LabsUrlStrip.PREF, default = false,
@@ -204,6 +207,7 @@ fun LabsScreen(
                         onClick = { LabsUrlStrip.reset(ctx) })
                 }
                 item { EmojiGridControls() }
+                item { EmojiNavigationControls() }
             }
             item { PreferenceCategory(stringResource(R.string.labs_strip_title)) }
             item {

@@ -43,6 +43,7 @@ import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
 import helium314.keyboard.latin.AudioAndHapticFeedbackManager;
 import helium314.keyboard.latin.BuildConfig;
 import helium314.keyboard.latin.LabsEmojiGrid;
+import helium314.keyboard.latin.LabsEmojiNavigation;
 import helium314.keyboard.latin.EmojiGridGeometry;
 import helium314.keyboard.latin.dictionary.Dictionary;
 import helium314.keyboard.latin.dictionary.DictionaryFactory;
@@ -210,6 +211,7 @@ public final class EmojiPalettesView extends LinearLayout
     private final Colors mColors;
     private final EmojiLayoutParams mEmojiLayoutParams;
     private LinearLayout mTabStrip;
+    private EmojiNavigation mNavigation;
     private EmojiCategoryPageIndicatorView mEmojiCategoryPageIndicatorView;
     private KeyboardActionListener mKeyboardActionListener = KeyboardActionListener.EMPTY_LISTENER;
     private final EmojiCategory mEmojiCategory;
@@ -325,8 +327,10 @@ public final class EmojiPalettesView extends LinearLayout
      */
     @Override
     public void onReleaseKey(final Key key) {
-        if ("labs".equals(BuildConfig.BUILD_TYPE) && key.getCode() != KeyCode.UNSPECIFIED)
+        if ("labs".equals(BuildConfig.BUILD_TYPE) && key.getCode() != KeyCode.UNSPECIFIED) {
             LabsEmojiGrid.INSTANCE.pick();
+            LabsEmojiNavigation.INSTANCE.pick();
+        }
         addRecentKey(key);
         final int code = key.getCode();
         if (code == KeyCode.MULTIPLE_CODE_POINTS) {
@@ -414,6 +418,15 @@ public final class EmojiPalettesView extends LinearLayout
         PointerTracker.switchTo(keyboardView);
         KeyboardLayoutSet kls = KeyboardLayoutSet.Builder.Companion.buildEmojiClipBottomRow(getContext(), editorInfo);
         Keyboard keyboard = kls.getKeyboard(KeyboardElement.EMOJI_BOTTOM_ROW);
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) {
+            if (LabsEmojiNavigation.INSTANCE.available(getContext())) {
+                if (mNavigation == null) mNavigation = new EmojiNavigation(this, mTabStrip);
+                keyboard = mNavigation.bind(keyboard, keyboardView, keyboardActionListener);
+                mNavigation.reveal(mNavigation.getTabs().findViewWithTag(mEmojiCategory.getCurrentCategory()));
+            } else if (mNavigation != null) {
+                mNavigation.restore();
+            }
+        }
         keyboardView.setKeyboard(keyboard);
     }
 
@@ -445,12 +458,17 @@ public final class EmojiPalettesView extends LinearLayout
     @Override
     protected void onVisibilityChanged(@NonNull View changedView, int visibility) {
         super.onVisibilityChanged(changedView, visibility);
-        if ("labs".equals(BuildConfig.BUILD_TYPE) && visibility != VISIBLE)
+        if ("labs".equals(BuildConfig.BUILD_TYPE) && visibility != VISIBLE) {
             LabsEmojiGrid.INSTANCE.close();
+            LabsEmojiNavigation.INSTANCE.close();
+        }
     }
 
     public void stopEmojiPalettes() {
-        if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsEmojiGrid.INSTANCE.close();
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) {
+            LabsEmojiGrid.INSTANCE.close();
+            LabsEmojiNavigation.INSTANCE.close();
+        }
         if (!initialized) return;
         getRecentsKeyboard().flushPendingRecentKeys();
     }
@@ -484,8 +502,10 @@ public final class EmojiPalettesView extends LinearLayout
             }
 
             if (Settings.getValues().isSecondaryStripVisible()) {
-                View old = mTabStrip.findViewWithTag(oldCategory);
-                View current = mTabStrip.findViewWithTag(category);
+                LinearLayout tabs = mNavigation == null ? mTabStrip : mNavigation.getTabs();
+                View old = tabs.findViewWithTag(oldCategory);
+                View current = tabs.findViewWithTag(category);
+                if (mNavigation != null) mNavigation.reveal(current);
 
                 if (old instanceof ImageView)
                     Settings.getValues().mColors.setColor((ImageView) old, ColorType.EMOJI_CATEGORY);

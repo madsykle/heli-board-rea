@@ -17,6 +17,8 @@ import helium314.keyboard.keyboard.internal.LayoutDirective
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.AudioAndHapticFeedbackManager
 import helium314.keyboard.latin.EmojiAltPhysicalKeyDetector
+import helium314.keyboard.latin.BuildConfig
+import helium314.keyboard.latin.LabsTrackpadFeedback
 import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.RichInputMethodManager
 import helium314.keyboard.latin.common.Constants
@@ -194,10 +196,12 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         KeyboardActionListener.CustomAction.TRACKPAD_ON -> {
             keyboardSwitcher.mainKeyboardView?.alpha = 1f
             keyboardSwitcher.mainKeyboardView?.setKeyTopVisualsHidden(true)
-            performHapticFeedback(HapticEvent.GESTURE_MOVE)
+            val cue = BuildConfig.BUILD_TYPE == "labs" && LabsTrackpadFeedback.begin()
+            performHapticFeedback(if (cue) HapticEvent.GESTURE_START else HapticEvent.GESTURE_MOVE)
             true
         }
         KeyboardActionListener.CustomAction.TRACKPAD_OFF -> {
+            if (BuildConfig.BUILD_TYPE == "labs") LabsTrackpadFeedback.end()
             keyboardSwitcher.mainKeyboardView?.setKeyTopVisualsHidden(false)
             keyboardSwitcher.mainKeyboardView?.alpha = 1f
             true

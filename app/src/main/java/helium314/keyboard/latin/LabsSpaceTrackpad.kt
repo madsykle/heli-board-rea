@@ -118,10 +118,32 @@ class LabsTrackpadSteps(
 
     private var accumulatedX = 0
     private var accumulatedY = 0
+    private var horizontalAxis: Boolean? = null
+    private var crossAxis = 0
 
     fun reset() {
+        horizontalAxis = null
+        crossAxis = 0
         accumulatedX = 0
         accumulatedY = 0
+    }
+
+    /** Preserve a partial step across up to three pixels of perpendicular wobble.
+     * A deliberate turn carries the buffered movement into the new axis. */
+    fun addSteady(deltaX: Int, deltaY: Int): Steps {
+        if (deltaX == 0 && deltaY == 0) return Steps(0, 0)
+        val horizontal = abs(deltaX) > abs(deltaY)
+        if (horizontalAxis != null && horizontalAxis != horizontal) {
+            crossAxis += if (horizontal) deltaX else deltaY
+            if (abs(crossAxis) <= 3) return Steps(0, 0)
+            horizontalAxis = horizontal
+            val turn = crossAxis
+            crossAxis = 0
+            return if (horizontal) add(turn, 0) else add(0, turn)
+        }
+        horizontalAxis = horizontal
+        crossAxis = 0
+        return add(deltaX, deltaY)
     }
 
     /** Adds a move delta and returns the whole steps that should be emitted now. */

@@ -869,6 +869,10 @@ public class LatinIME extends InputMethodService implements
         if ("labs".equals(BuildConfig.BUILD_TYPE)) {
             LabsGlide.INSTANCE.hide(this, !restarting || editorInfo == null);
             LabsPreview.INSTANCE.hide(this, !restarting || editorInfo == null);
+            LabsToolbarMotion.INSTANCE.hide(this, !restarting || editorInfo == null);
+            LabsDimGo.INSTANCE.hide(this, !restarting || editorInfo == null);
+            LabsEmojiNavigation.INSTANCE.hide(this, !restarting || editorInfo == null);
+            LabsTrackpadFeedback.INSTANCE.hide(this, !restarting || editorInfo == null);
             LabsUrlStrip.INSTANCE.hide(this, !restarting || editorInfo == null);
             LabsRelease.INSTANCE.hide(this, !restarting || editorInfo == null);
             LabsAddress.INSTANCE.hide(this, !restarting || editorInfo == null);
@@ -942,6 +946,10 @@ public class LatinIME extends InputMethodService implements
             LabsStrip.INSTANCE.onFieldChanged(this, currentSettingsValues, editorInfo);
             LabsGlide.INSTANCE.field(this, currentSettingsValues, editorInfo, restarting);
             LabsPreview.INSTANCE.field(this, currentSettingsValues, editorInfo, restarting);
+            LabsToolbarMotion.INSTANCE.field(this, currentSettingsValues, editorInfo, restarting);
+            LabsDimGo.INSTANCE.field(this, currentSettingsValues, editorInfo, restarting);
+            LabsEmojiNavigation.INSTANCE.field(this, currentSettingsValues, editorInfo, restarting);
+            LabsTrackpadFeedback.INSTANCE.field(this, currentSettingsValues, editorInfo, restarting);
             LabsUrlStrip.INSTANCE.field(this, currentSettingsValues, editorInfo, restarting);
             LabsRelease.INSTANCE.field(this, currentSettingsValues, editorInfo, restarting);
             LabsAddress.INSTANCE.field(this, currentSettingsValues, editorInfo, restarting);
@@ -1094,6 +1102,10 @@ public class LatinIME extends InputMethodService implements
         if ("labs".equals(BuildConfig.BUILD_TYPE)) {
             LabsGlide.INSTANCE.hide(this, true);
             LabsPreview.INSTANCE.hide(this, true);
+            LabsToolbarMotion.INSTANCE.hide(this, true);
+            LabsDimGo.INSTANCE.hide(this, true);
+            LabsEmojiNavigation.INSTANCE.hide(this, true);
+            LabsTrackpadFeedback.INSTANCE.hide(this, true);
             LabsUrlStrip.INSTANCE.hide(this, true);
             LabsRelease.INSTANCE.hide(this, true);
             LabsAddress.INSTANCE.hide(this, true);
@@ -1126,6 +1138,10 @@ public class LatinIME extends InputMethodService implements
         if ("labs".equals(BuildConfig.BUILD_TYPE)) {
             LabsGlide.INSTANCE.hide(this, finishingInput);
             LabsPreview.INSTANCE.hide(this, finishingInput);
+            LabsToolbarMotion.INSTANCE.hide(this, finishingInput);
+            LabsDimGo.INSTANCE.hide(this, finishingInput);
+            LabsEmojiNavigation.INSTANCE.hide(this, finishingInput);
+            LabsTrackpadFeedback.INSTANCE.hide(this, finishingInput);
             LabsUrlStrip.INSTANCE.hide(this, finishingInput);
             LabsRelease.INSTANCE.hide(this, finishingInput);
             LabsAddress.INSTANCE.hide(this, finishingInput);
@@ -1154,6 +1170,8 @@ public class LatinIME extends InputMethodService implements
                                   final int composingSpanStart, final int composingSpanEnd) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd,
                 composingSpanStart, composingSpanEnd);
+        if ("labs".equals(BuildConfig.BUILD_TYPE))
+            LabsDimGo.INSTANCE.selection(this, newSelStart, newSelEnd, composingSpanStart, composingSpanEnd);
         if (mCorrectionUndo != null) {
             mCorrectionUndo.selection(oldSelStart, oldSelEnd, newSelStart, newSelEnd,
                     composingSpanStart, composingSpanEnd);
@@ -1524,6 +1542,7 @@ public class LatinIME extends InputMethodService implements
         if ("labs".equals(BuildConfig.BUILD_TYPE)) {
             LabsStrip.INSTANCE.nextKey(event.getKeyCode() == KeyCode.DELETE);
             LabsGlide.INSTANCE.nextKey(event.getKeyCode() == KeyCode.DELETE);
+            LabsDimGo.INSTANCE.edit(event.getCodePoint() == Constants.CODE_ENTER);
         }
         if (KeyCode.VOICE_INPUT == event.getKeyCode()) {
             mRichImm.switchToShortcutIme(this);
@@ -1540,6 +1559,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     public void onTextInput(@Nullable String rawText) {
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsDimGo.INSTANCE.edit(false);
         if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsGlide.INSTANCE.interrupt();
         if (mCorrectionUndo != null) mCorrectionUndo.cancel();
         if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsStrip.INSTANCE.interrupt();
@@ -1561,6 +1581,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     public void onStartBatchInput() {
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsDimGo.INSTANCE.edit(false);
         if (mCorrectionUndo != null) mCorrectionUndo.cancel();
         if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsStrip.INSTANCE.interrupt();
         finishGlidePreview(false);
@@ -1696,6 +1717,7 @@ public class LatinIME extends InputMethodService implements
     // interface
     @Override
     public void pickSuggestionManually(final SuggestedWordInfo suggestionInfo) {
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsDimGo.INSTANCE.edit(false);
         if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsGlide.INSTANCE.interrupt();
         if (mCorrectionUndo != null) mCorrectionUndo.cancel();
         final InputTransaction completeInputTransaction = mInputLogic.onPickSuggestionManually(
@@ -1896,6 +1918,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     public void launchEmojiSearch() {
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsEmojiNavigation.INSTANCE.search();
         Log.d(EmojiSearchActivityKt.TAG, "before activity launch");
         startActivity(new Intent().setClass(this, EmojiSearchActivity.class)
                           .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_MULTIPLE_TASK));

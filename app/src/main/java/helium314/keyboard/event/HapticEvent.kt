@@ -15,14 +15,7 @@ enum class HapticEvent(@JvmField val feedbackConstant: Int, @JvmField val allowC
 //    ),
     KEY_LONG_PRESS(HapticFeedbackConstants.LONG_PRESS, true),
     KEY_REPEAT(HapticFeedbackConstants.KEYBOARD_TAP, allowCustomDuration = false),
-//    GESTURE_START(
-//        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-//            HapticFeedbackConstants.GESTURE_START
-//        } else {
-//            HapticFeedbackConstants.?
-//        },
-//        ?
-//    ),
+    GESTURE_START(HapticFeedbackConstants.GESTURE_START, false),
     GESTURE_MOVE(HapticFeedbackConstants.CLOCK_TICK, false),
 //    GESTURE_END(
 //        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

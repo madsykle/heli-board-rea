@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="labs_navigation_title" translatable="false">Emoji search and bottom categories</string>
+    <string name="labs_navigation_hint" translatable="false">Move search to the top and replace the emoji spacebar with scrollable categories between ABC and delete. Requires the standard search row and a full-width portrait keyboard on iOS 27 Dark.</string>
+    <string name="labs_navigation_compare" translatable="false">Compare emoji navigation</string>
+    <string name="labs_navigation_compare_hint" translatable="false">Randomly choose the original or bottom categories per field. Search opens count separately from direct picks and abandoned panels.</string>
+    <string name="labs_navigation_changed" translatable="false">Bottom categories</string>
+    <string name="labs_navigation_searches" translatable="false">%1$d opened search before a pick</string>
+    <string name="labs_navigation_reset" translatable="false">Reset emoji navigation counters</string>
+</resources>
