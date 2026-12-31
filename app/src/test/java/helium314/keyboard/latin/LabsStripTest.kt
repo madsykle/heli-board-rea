@@ -11,6 +11,111 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class LabsStripTest {
+    @Test
+    fun undoRequiresTheEntireEditorWindowIncludingOneSeparator() {
+        fun matches(window: CharSequence?) = matchesUndoSuffix(window, "abc", " ")
+        assertTrue(matches(StringBuilder("abc ")))
+        assertFalse(matches(null))
+        assertFalse(matches("bc "))
+        assertFalse(matches("xabc "))
+        assertFalse(matches("abc"))
+        assertFalse(matches("Abc "))
+        assertFalse(matches("abc."))
+        assertFalse(matchesUndoSuffix(" ", "", " "))
+        assertFalse(matchesUndoSuffix("abc", "abc", ""))
+        assertFalse(matchesUndoSuffix("abc. ", "abc", ". "))
+        assertFalse(matchesUndoSuffix("abc\uD800", "abc", "\uD800"))
+    }
+
+    @Test
+    fun undoReadsUtf16UnitsAndOnlyEditsOnceAfterAFreshMatch() {
+        val guard = UndoGuard()
+        val editor = StringBuilder("prefix a🙂b🚀")
+        val committed = StringBuilder("a🙂b")
+        val separator = "🚀"
+        val length = committed.length + separator.length
+        var token = guard.arm(editor.length, 100)
+        fun beforeCursor() = editor.subSequence(editor.length - length, editor.length)
+        fun tap(): Boolean {
+            if (!matchesUndoSuffix(beforeCursor(), committed, separator)) {
+                guard.cancel()
+                return false
+            }
+            if (!guard.consume(token, editor.length, editor.length, 101)) return false
+            editor.replace(editor.length - length, editor.length, "axb🚀")
+            return true
+        }
+        assertEquals(6, length)
+        assertTrue(matchesUndoSuffix(beforeCursor(), committed, separator))
+        editor[editor.length - length] = 'x'
+        assertFalse(tap())
+        assertEquals("prefix x🙂b🚀", editor.toString())
+        editor[editor.length - length] = 'a'
+        assertFalse(tap())
+        token = guard.arm(editor.length, 101)
+        assertTrue(tap())
+        assertEquals("prefix axb🚀", editor.toString())
+        assertFalse(tap())
+    }
+
+    @Test
+    fun undoDoesNotInsertWhenSelectionIsRejectedOrStale() {
+        var range = 8 to 8
+        var commits = 0
+        fun attempt(start: Int = 4, selectable: Boolean = true, matches: Boolean = true,
+                    active: Boolean = true, accepted: Boolean = true) =
+            replaceUndoSelection(start, 8, { a, b ->
+                if (selectable) range = a to b
+                selectable
+            }, { matches && range == (4 to 8) }, { active }) {
+                commits++
+                accepted
+            }
+        assertFalse(attempt(start = -1))
+        assertFalse(attempt(selectable = false))
+        assertFalse(attempt(matches = false))
+        assertEquals(8 to 8, range)
+        assertFalse(attempt(active = false))
+        assertEquals(8 to 8, range)
+        assertEquals(0, commits)
+        assertFalse(attempt(accepted = false))
+        assertEquals(8 to 8, range)
+        assertEquals(1, commits)
+        assertTrue(attempt())
+        assertEquals(2, commits)
+    }
+
+    @Test
+    fun undoExpiresAtFiveSecondsAndCannotReviveAfterCursorMoves() {
+        val guard = UndoGuard()
+        val token = guard.arm(4, 100)
+        assertTrue(guard.valid(token, 4, 4, 100))
+        assertTrue(guard.valid(token, 4, 4, 5099))
+        assertFalse(guard.consume(token, 4, 4, 5100))
+        assertFalse(guard.valid(token, 4, 4, 5099))
+        assertFalse(guard.valid(guard.arm(4, 100), 4, 4, 99))
+        assertFalse(guard.valid(guard.arm(-1, 100), -1, -1, 101))
+        for ((start, end) in listOf(3 to 3, 3 to 4, 4 to 5, -1 to -1)) {
+            val current = guard.arm(4, 100)
+            assertFalse(guard.valid(current, start, end, 101))
+            assertFalse(guard.consume(current, 4, 4, 102))
+        }
+    }
+
+    @Test
+    fun undoRejectsOldCallbacksCancellationAndDuplicateTaps() {
+        val guard = UndoGuard()
+        assertFalse(guard.valid(0, 4, 4, 0))
+        val old = guard.arm(4, 100)
+        val current = guard.arm(4, 100)
+        assertFalse(guard.consume(old, 4, 4, 101))
+        assertTrue(guard.consume(current, 4, 4, 101))
+        assertFalse(guard.consume(current, 4, 4, 101))
+        val cancelled = guard.arm(4, 102)
+        guard.cancel()
+        assertFalse(guard.consume(cancelled, 4, 4, 102))
+    }
+
     private fun slots(vararg candidates: String, correcting: Boolean = false, roles: Boolean = true,
                       extras: Int = 0) =
         stripSlots(candidates.size, correcting, roles, extras, { candidates[it] }) { candidates[it] == "🙂" }

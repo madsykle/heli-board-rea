@@ -2727,6 +2727,22 @@ public final class InputLogic {
         return mWordComposer.getTypedWord();
     }
 
+    public boolean isComposingTapInput() {
+        return mWordComposer.isComposingWord() && !mWordComposer.isBatchMode();
+    }
+
+    /** Called only after the Labs chip has verified the editor's replacement. The
+     * separator is already present, so no phantom space or second delete is needed. */
+    public void finishCorrectionUndo(final SettingsValues settings, final int cursor) {
+        final LastComposedWord previous = mLastComposedWord;
+        mLastComposedWord = LastComposedWord.NOT_A_COMPOSED_WORD;
+        mSpaceState = SpaceState.NONE;
+        mEnteredText = null;
+        if (mConnection.resetCachesUponCursorMoveAndReturnSuccess(cursor, cursor, false)) {
+            unlearnWord(previous.mCommittedWord.toString(), settings, DictionaryFacilitator.UnlearnEvent.REVERT);
+        }
+    }
+
     public boolean isComposingWord() {
         return mWordComposer.isComposingWord();
     }

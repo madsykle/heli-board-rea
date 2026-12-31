@@ -88,6 +88,14 @@
     <string name="labs_strip_pill_hint" translatable="false">Highlight a pending correction. Count only runs with a visible correction. Reverts use the existing 3 s window.</string>
     <string name="labs_strip_on" translatable="false">Changed</string>
     <string name="labs_strip_reset" translatable="false">Reset strip counters</string>
+    <string name="labs_undo_title" translatable="false">Autocorrection undo chip</string>
+    <string name="labs_undo_hint" translatable="false">Show Undo for 5 seconds after autocorrection. New input dismisses it. Undo works only if the corrected word and separator still match at the cursor. Independent of strip A/B.</string>
+    <string name="labs_undo_action" translatable="false">Undo</string>
+    <string name="labs_undo_action_description" translatable="false">Undo autocorrection</string>
+    <string name="labs_undo_rate" translatable="false">Eligible corrections undone · %1$s</string>
+    <string name="labs_undo_opportunities" translatable="false">%1$d eligible · %2$d offered · %3$d shown</string>
+    <string name="labs_undo_outcomes" translatable="false">%1$d taps · %2$d blocked · %3$d applied</string>
+    <string name="labs_undo_reset" translatable="false">Reset undo counters</string>
     <string name="labs_touch_correction" translatable="false">Touch offset correction</string>
     <string name="labs_touch_correction_summary" translatable="false">Randomly adjust letter taps upwards in half of eligible fields. Each field keeps its assignment.</string>
     <string name="labs_touch_trial" translatable="false">Touch correction A/B</string>

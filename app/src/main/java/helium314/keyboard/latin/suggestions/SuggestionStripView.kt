@@ -15,11 +15,13 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.text.TextUtils
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.GestureDetector
 import android.view.GestureDetector.SimpleOnGestureListener
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -42,6 +44,7 @@ import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.LabsDarkStyle
 import helium314.keyboard.latin.LabsStrip
+import helium314.keyboard.latin.LabsUndoStats
 import helium314.keyboard.latin.drawCorrectionPill
 import helium314.keyboard.latin.LabsSuggestionOrder
 import helium314.keyboard.latin.StripFeature
@@ -191,6 +194,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private val defaultToolbarBackground: Drawable = toolbarExpandKey.background
     private val enabledToolKeyBackground = GradientDrawable()
     private var direction = 1 // 1 if LTR, -1 if RTL
+    private var undoChip: TextView? = null
+    private var undoDismiss: Runnable? = null
 
     private val toolbarKeyLayoutParams = LinearLayout.LayoutParams(
         resources.getDimensionPixelSize(R.dimen.config_suggestions_strip_edge_key_width),
@@ -315,6 +320,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     fun setToolbarVisibility(toolbarVisible: Boolean) {
+        if (toolbarVisible) dismissCorrectionUndo()
         pinnedKeys.isVisible = !toolbarVisible
         suggestionsStrip.isVisible = !toolbarVisible
         toolbarContainer.isVisible = toolbarVisible
@@ -328,6 +334,84 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         if (trailingTools) {
             toolbarExpandKey.setImageDrawable(if (toolbarVisible) closeToolsIcon else toolbarArrowIcon)
         } else toolbarExpandKey.scaleX = (if (toolbarVisible) -1f else 1f) * direction
+    }
+
+    /** The controller owns field eligibility, the deadline and the final editor check.
+     * Keep the chip outside suggestionsStrip so prediction updates can rebuild that row freely. */
+    @SuppressLint("AppCompatCustomView")
+    fun showCorrectionUndo(onUndo: Runnable, onDismiss: Runnable): Boolean {
+        if (BuildConfig.BUILD_TYPE != "labs") return false
+        hideCorrectionUndo()
+        if (!suggestionsStrip.isShown || windowVisibility != VISIBLE || toolbarContainer.isVisible ||
+            isExternalSuggestionVisible || isShowingMoreSuggestionPanel || Settings.getValues().mIncognitoModeEnabled)
+            return false
+
+        // Leave at least three readable prediction cells, even with pinned toolbar keys.
+        val wrapper = suggestionsStrip.parent as LinearLayout
+        val toolsWidth = if (toolbarExpandKey.isVisible) toolbarExpandKey.width + 1.dpToPx(resources) else 0
+        val available = wrapper.width - toolsWidth - (if (pinnedKeys.isVisible) pinnedKeys.width else 0)
+        val maxWidth = min(96.dpToPx(resources), available - 3 * 64.dpToPx(resources))
+        if (maxWidth < 64.dpToPx(resources)) return false
+        val chip = object : TextView(context, null, R.attr.suggestionWordStyle) {
+            private var counted = false
+
+            override fun onDraw(canvas: Canvas) {
+                super.onDraw(canvas)
+                if (!counted && this === undoChip && isShown && width > 0 && height > 0) {
+                    counted = true
+                    LabsUndoStats.shown()
+                }
+            }
+        }.apply {
+            setText(R.string.labs_undo_action)
+            contentDescription = context.getString(R.string.labs_undo_action_description)
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f)
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+            ellipsize = TextUtils.TruncateAt.END
+            val fill = GradientDrawable().apply {
+                cornerRadius = 24.dpToPx(resources).toFloat()
+                setColor(ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_pressed), intArrayOf()),
+                    intArrayOf(0xFF68686C.toInt(), 0xFF454549.toInt())
+                ))
+            }
+            val side = 3.dpToPx(resources)
+            val vertical = 5.dpToPx(resources)
+            background = InsetDrawable(fill, side, vertical, side, vertical)
+            setPadding(9.dpToPx(resources), 0, 9.dpToPx(resources), 0)
+            setOnClickListener { clicked ->
+                // A queued click on an old chip must never undo a later correction.
+                if (clicked !== undoChip || !clicked.isShown) return@setOnClickListener
+                hideCorrectionUndo()
+                onUndo.run()
+            }
+        }
+        val width = (chip.paint.measureText(chip.text.toString()).toInt() + 24.dpToPx(resources))
+            .coerceIn(64.dpToPx(resources), maxWidth)
+        undoChip = chip
+        undoDismiss = onDismiss
+        withoutStripTransition {
+            it.addView(chip, it.indexOfChild(suggestionsStrip) + 1,
+                LinearLayout.LayoutParams(width, LinearLayout.LayoutParams.MATCH_PARENT))
+        }
+        return true
+    }
+
+    fun hideCorrectionUndo() {
+        val chip = undoChip ?: return
+        undoChip = null
+        undoDismiss = null
+        chip.cancelPendingInputEvents()
+        chip.setOnClickListener(null)
+        withoutStripTransition { it.removeView(chip) }
+    }
+
+    private fun dismissCorrectionUndo() {
+        val callback = undoDismiss ?: return
+        hideCorrectionUndo()
+        callback.run()
     }
 
     private var trialGeneration = -1
@@ -413,6 +497,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     fun setExternalSuggestionView(view: View?, addCloseButton: Boolean) {
+        dismissCorrectionUndo()
         clear()
         isExternalSuggestionVisible = true
 
@@ -449,6 +534,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     // overrides: necessarily public, but not used from outside
 
     override fun onSharedPreferenceChanged(prefs: SharedPreferences, key: String?) {
+        if (key == Settings.PREF_ALWAYS_INCOGNITO_MODE) dismissCorrectionUndo()
         setToolbarButtonsActivatedStateOnPrefChange(pinnedKeys, key)
         setToolbarButtonsActivatedStateOnPrefChange(toolbar, key)
         if (trialGeneration >= 0 && (key == Settings.PREF_ALWAYS_INCOGNITO_MODE || key == LabsStrip.PREF_COMPARE ||
@@ -462,6 +548,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     override fun onVisibilityChanged(view: View, visibility: Int) {
         super.onVisibilityChanged(view, visibility)
+        if (visibility != VISIBLE) dismissCorrectionUndo()
         if (view !== this) return
         val mode = if (trailingTools) Settings.getValues().mToolbarMode else null
         val showTools = toolbarOnStripReturn(visibility == VISIBLE, mode)
@@ -474,17 +561,27 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         // Clipboard and emoji hide the parent without closing the expanded toolbar.
         // Restore both children and the toggle together, without a disappearing toolbar
         // drawing over the suggestions during the first frame back.
+        withoutStripTransition { setToolbarVisibility(showTools) }
+    }
+
+    private inline fun withoutStripTransition(action: (LinearLayout) -> Unit) {
         val wrapper = findViewById<LinearLayout>(R.id.suggestions_strip_wrapper)
         val transition = wrapper.layoutTransition
         wrapper.layoutTransition = null
         try {
-            setToolbarVisibility(showTools)
+            action(wrapper)
         } finally {
             wrapper.layoutTransition = transition
         }
     }
 
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility != VISIBLE) dismissCorrectionUndo()
+    }
+
     override fun onDetachedFromWindow() {
+        dismissCorrectionUndo()
         super.onDetachedFromWindow()
         dismissMoreSuggestionsPanel()
     }
@@ -511,6 +608,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     override fun onClick(view: View) {
+        dismissCorrectionUndo()
         val tag = view.tag
         if (tag is ToolbarKey) {
             onClickToolbarKey(view) { listener.onCodeInput(it, Constants.SUGGESTION_STRIP_COORDINATE, Constants.SUGGESTION_STRIP_COORDINATE, false) }
@@ -628,6 +726,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 suggestedWords, startIndexOfMoreSuggestions, moreSuggestionsContainer, layoutHelper, this
         ))
             return false
+        dismissCorrectionUndo()
         for (i in 0..<min(startIndexOfMoreSuggestions, wordViews.size)) {
             wordViews[i].isPressed = false
         }

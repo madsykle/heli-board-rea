@@ -143,6 +143,8 @@ public class LatinIME extends InputMethodService implements
     private View mInputView;
     private InsetsOutlineProvider mInsetsUpdater;
     private SuggestionStripView mSuggestionStripView;
+    private final LabsCorrectionUndo mCorrectionUndo = "labs".equals(BuildConfig.BUILD_TYPE)
+            ? new LabsCorrectionUndo(this) : null;
 
     private RichInputMethodManager mRichImm;
     final KeyboardSwitcher mKeyboardSwitcher;
@@ -706,6 +708,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onDestroy() {
+        if (mCorrectionUndo != null) mCorrectionUndo.finish();
         mClipboardHistoryManager.onDestroy();
         mDictionaryFacilitator.closeDictionaries();
         mSettings.onDestroy();
@@ -779,6 +782,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     public void updateSuggestionStripView(View view) {
+        if (mCorrectionUndo != null) mCorrectionUndo.cancel();
         mSuggestionStripView = mSettings.getCurrent().mToolbarMode == ToolbarMode.HIDDEN || isEmojiSearch()?
                         null : view.findViewById(R.id.suggestion_strip_view);
         if (hasSuggestionStripView()) {
@@ -855,6 +859,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     private void onStartInputInternal(EditorInfo editorInfo, boolean restarting) {
+        if (mCorrectionUndo != null) mCorrectionUndo.finish();
         super.onStartInput(editorInfo, restarting);
         if (!restarting || editorInfo == null) {
             LabsTouchOffset.INSTANCE.finishField();
@@ -919,6 +924,7 @@ public class LatinIME extends InputMethodService implements
         // Cache eligibility and the touch trial switch before any pointer input.
         LabsTouchOffset.INSTANCE.onFieldChanged(this, currentSettingsValues, editorInfo);
         if ("labs".equals(BuildConfig.BUILD_TYPE)) {
+            mCorrectionUndo.start();
             LabsStrip.INSTANCE.onFieldChanged(this, currentSettingsValues, editorInfo);
             if (mSuggestionStripView != null) mSuggestionStripView.discardTrialRow();
         }
@@ -1050,6 +1056,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onWindowHidden() {
+        if (mCorrectionUndo != null) mCorrectionUndo.cancel();
         super.onWindowHidden();
         Log.i(TAG, "onWindowHidden");
         final MainKeyboardView mainKeyboardView = mKeyboardSwitcher.getMainKeyboardView();
@@ -1060,6 +1067,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     void onFinishInputInternal() {
+        if (mCorrectionUndo != null) mCorrectionUndo.finish();
         super.onFinishInput();
         LabsTouchOffset.INSTANCE.finishField();
         if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsStrip.INSTANCE.stop();
@@ -1073,6 +1081,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     void onFinishInputViewInternal(final boolean finishingInput) {
+        if (mCorrectionUndo != null) mCorrectionUndo.finish();
         super.onFinishInputView(finishingInput);
         Log.i(TAG, "onFinishInputView");
         // Labs-only: hiding the keyboard discards the in-memory word and previous-word context.
@@ -1107,6 +1116,9 @@ public class LatinIME extends InputMethodService implements
                                   final int composingSpanStart, final int composingSpanEnd) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd,
                 composingSpanStart, composingSpanEnd);
+        if (mCorrectionUndo != null) {
+            mCorrectionUndo.selection(newSelStart, newSelEnd, composingSpanStart, composingSpanEnd);
+        }
         if (DebugFlags.DEBUG_ENABLED) {
             Log.i(TAG, "onUpdateSelection: oss=" + oldSelStart + ", ose=" + oldSelEnd
                     + ", nss=" + newSelStart + ", nse=" + newSelEnd
@@ -1463,6 +1475,7 @@ public class LatinIME extends InputMethodService implements
     // This method is public for testability of LatinIME, but also in the future it should
     // completely replace #onCodeInput.
     public void onEvent(@NonNull final Event event) {
+        final boolean canOfferUndo = mCorrectionUndo != null && mCorrectionUndo.beforeKey();
         if ("labs".equals(BuildConfig.BUILD_TYPE)) {
             LabsStrip.INSTANCE.nextKey(event.getKeyCode() == KeyCode.DELETE);
         }
@@ -1475,9 +1488,13 @@ public class LatinIME extends InputMethodService implements
                         mKeyboardSwitcher.getCurrentKeyboardScript(), mHandler);
         updateStateAfterInputTransaction(completeInputTransaction);
         mKeyboardSwitcher.onEvent(event, getCurrentAutoCapsState(), getCurrentRecapitalizeState());
+        if (canOfferUndo && completeInputTransaction.didAutoCorrect() && mSuggestionStripView != null) {
+            mCorrectionUndo.afterCorrection(mSuggestionStripView);
+        }
     }
 
     public void onTextInput(@Nullable String rawText) {
+        if (mCorrectionUndo != null) mCorrectionUndo.cancel();
         if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsStrip.INSTANCE.interrupt();
         if (rawText == null) return;
         // TODO: have the keyboard pass the correct key code when we need it.
@@ -1490,6 +1507,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     public void onStartBatchInput() {
+        if (mCorrectionUndo != null) mCorrectionUndo.cancel();
         if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsStrip.INSTANCE.interrupt();
         mInputLogic.onStartBatchInput(mSettings.getCurrent(), mKeyboardSwitcher, mHandler);
         mGestureConsumer.onGestureStarted(mRichImm.getCurrentSubtypeLocale(), mKeyboardSwitcher.getKeyboard());
@@ -1609,6 +1627,7 @@ public class LatinIME extends InputMethodService implements
     // interface
     @Override
     public void pickSuggestionManually(final SuggestedWordInfo suggestionInfo) {
+        if (mCorrectionUndo != null) mCorrectionUndo.cancel();
         final InputTransaction completeInputTransaction = mInputLogic.onPickSuggestionManually(
                 mSettings.getCurrent(), suggestionInfo,
                 mKeyboardSwitcher.getKeyboardCapsMode(),
@@ -1750,6 +1769,7 @@ public class LatinIME extends InputMethodService implements
     // Hooks for hardware keyboard
     @Override
     public boolean onKeyDown(final int keyCode, final KeyEvent keyEvent) {
+        if (mCorrectionUndo != null) mCorrectionUndo.cancel();
         if (mKeyboardActionListener.onKeyDown(keyCode, keyEvent))
             return true;
         return super.onKeyDown(keyCode, keyEvent);

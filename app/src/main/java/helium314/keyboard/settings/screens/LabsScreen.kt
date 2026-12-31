@@ -39,6 +39,7 @@ import helium314.keyboard.latin.LabsStrip
 import helium314.keyboard.latin.LabsSuggestionOrder
 import helium314.keyboard.latin.LabsSuggestionOrder.Metric as OrderMetric
 import helium314.keyboard.latin.LabsTouchOffset
+import helium314.keyboard.latin.LabsUndoStats
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.StripCounts
 import helium314.keyboard.latin.StripFeature
@@ -71,6 +72,7 @@ fun LabsScreen(
     val shadowStats by LabsShadowEval.stats.collectAsState()
     val orderStats by LabsSuggestionOrder.stats.collectAsState()
     val strip by LabsStrip.results.collectAsState()
+    val undo by LabsUndoStats.results.collectAsState()
     val trial by LabsTouchOffset.results.collectAsState()
     val touchStats by LabsTouchOffset.stats.collectAsState()
     val autoCorrectStats by LabsAutoCorrectCounters.stats.collectAsState()
@@ -109,6 +111,7 @@ fun LabsScreen(
         LabsSpaceTrackpad.load(ctx)
         LabsTouchOffset.load(ctx)
         LabsStrip.load(ctx)
+        LabsUndoStats.load(ctx)
         LabsAutoCorrectCounters.load(ctx)
     }
     SearchSettingsScreen(
@@ -187,6 +190,18 @@ fun LabsScreen(
             item {
                 Preference(name = stringResource(R.string.labs_strip_reset),
                     onClick = { LabsStrip.reset(ctx) })
+            }
+            if (BuildConfig.BUILD_TYPE == "labs") {
+                item {
+                    SwitchPreference(name = stringResource(R.string.labs_undo_title),
+                        key = LabsUndoStats.PREF_KEY, default = false,
+                        description = stringResource(R.string.labs_undo_hint))
+                    UndoResults(undo)
+                }
+                if (undo.eligible > 0L) item {
+                    Preference(name = stringResource(R.string.labs_undo_reset),
+                        onClick = { LabsUndoStats.reset(ctx) })
+                }
             }
             item { PreferenceCategory(stringResource(R.string.labs_section_counters)) }
             if (BuildConfig.BUILD_TYPE == "labs" && darkStyle && LabsDarkStyle.measuredEdges == 2) {
@@ -471,6 +486,19 @@ private fun OrderStatsGroup(
         CounterPreference(R.string.labs_order_words, words)
         HitPreference(R.string.labs_order_first_hits, firstHits, words)
         HitPreference(R.string.labs_order_any_hits, anyHits, words)
+    }
+}
+
+@Composable
+private fun UndoResults(counts: LabsUndoStats.Counts) {
+    val rate = if (counts.eligible == 0L) "—"
+        else String.format(Locale.US, "%.1f%%", counts.applied * 100.0 / counts.eligible)
+    Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+        Text(stringResource(R.string.labs_undo_rate, rate), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.labs_undo_opportunities, counts.eligible, counts.offers, counts.shown),
+            style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.labs_undo_outcomes, counts.taps, counts.blocked, counts.applied),
+            style = MaterialTheme.typography.bodySmall)
     }
 }
 
