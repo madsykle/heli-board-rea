@@ -20,6 +20,8 @@ import android.util.SparseArray;
 import androidx.annotation.NonNull;
 
 import helium314.keyboard.keyboard.PointerTracker;
+import helium314.keyboard.latin.BuildConfig;
+import helium314.keyboard.latin.LabsGlide;
 
 /**
  * Draw preview graphics of multiple gesture trails during gesture input.
@@ -123,6 +125,7 @@ public final class GestureTrailsDrawingPreview extends AbstractDrawingPreview im
         if (!isPreviewEnabled()) {
             return;
         }
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) mDrawingParams.selectColor(LabsGlide.INSTANCE.grey());
         mayAllocateOffscreenBuffer();
         // Draw gesture trails to offscreen buffer.
         final boolean needsUpdatingGestureTrail = drawGestureTrails(
@@ -136,6 +139,7 @@ public final class GestureTrailsDrawingPreview extends AbstractDrawingPreview im
             mOffscreenSrcRect.set(mDirtyRect);
             mOffscreenSrcRect.offset(0, mOffscreenOffsetY);
             canvas.drawBitmap(mOffscreenBuffer, mOffscreenSrcRect, mDirtyRect, null);
+            if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsGlide.INSTANCE.drewTrail();
             // Note: Defer clearing the dirty rectangle here because we will get cleared
             // rectangle on the canvas.
         }

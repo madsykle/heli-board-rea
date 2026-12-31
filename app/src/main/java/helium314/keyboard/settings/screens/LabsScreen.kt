@@ -29,6 +29,13 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import helium314.keyboard.latin.GlideArm
+import helium314.keyboard.latin.GlideCounts
+import helium314.keyboard.latin.GlideFeature
+import helium314.keyboard.latin.GlideMetric
+import helium314.keyboard.latin.LabsGlide
+import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.JniUtils
 import helium314.keyboard.latin.LabsAutoCorrectCounters
 import helium314.keyboard.latin.LabsKeyBoost
 import helium314.keyboard.latin.LabsShadowEval
@@ -73,12 +80,14 @@ fun LabsScreen(
     val orderStats by LabsSuggestionOrder.stats.collectAsState()
     val strip by LabsStrip.results.collectAsState()
     val undo by LabsUndoStats.results.collectAsState()
+    val glide by LabsGlide.results.collectAsState()
     val trial by LabsTouchOffset.results.collectAsState()
     val touchStats by LabsTouchOffset.stats.collectAsState()
     val autoCorrectStats by LabsAutoCorrectCounters.stats.collectAsState()
     val modelStatus by LabsShadowEval.status.collectAsState()
     val ctx = LocalContext.current
     var darkStyle by remember(ctx) { mutableStateOf(ctx.prefs().getBoolean(LabsDarkStyle.PREF_KEY, false)) }
+    var compareGlide by remember(ctx) { mutableStateOf(ctx.prefs().getBoolean(LabsGlide.COMPARE, false)) }
     var compareStrip by remember(ctx) { mutableStateOf(ctx.prefs().getBoolean(LabsStrip.PREF_COMPARE, false)) }
     val orderSetting = remember(ctx) {
         Setting(ctx, LabsSuggestionOrder.PREF_KEY, R.string.labs_model_suggestion_order) { }
@@ -112,6 +121,7 @@ fun LabsScreen(
         LabsTouchOffset.load(ctx)
         LabsStrip.load(ctx)
         LabsUndoStats.load(ctx)
+        LabsGlide.load(ctx)
         LabsAutoCorrectCounters.load(ctx)
     }
     SearchSettingsScreen(
@@ -201,6 +211,37 @@ fun LabsScreen(
                 if (undo.eligible > 0L) item {
                     Preference(name = stringResource(R.string.labs_undo_reset),
                         onClick = { LabsUndoStats.reset(ctx) })
+                }
+                item {
+                    PreferenceCategory(stringResource(R.string.labs_glide_title))
+                    val status = when {
+                        !JniUtils.sHaveGestureLib -> R.string.labs_glide_missing
+                        !Settings.getValues().mGestureInputEnabled -> R.string.labs_glide_disabled
+                        else -> R.string.labs_glide_ready
+                    }
+                    Text(stringResource(status), Modifier.padding(horizontal = 12.dp),
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                for (feature in GlideFeature.entries) {
+                    item {
+                        val trail = feature == GlideFeature.TRAIL
+                        SwitchPreference(
+                            name = stringResource(if (trail) R.string.labs_glide_trail else R.string.labs_glide_center),
+                            key = feature.key, default = false, onCheckedChange = { LabsGlide.stop() },
+                            description = stringResource(if (trail) R.string.labs_glide_trail_hint
+                                else R.string.labs_glide_center_hint))
+                        GlideResults(feature, glide, compareGlide)
+                    }
+                }
+                item {
+                    SwitchPreference(name = stringResource(R.string.labs_glide_compare),
+                        key = LabsGlide.COMPARE, default = false,
+                        description = stringResource(R.string.labs_glide_compare_hint),
+                        onCheckedChange = { compareGlide = it; LabsGlide.stop() })
+                }
+                if (glide.values.any { it > 0 }) item {
+                    Preference(name = stringResource(R.string.labs_glide_reset),
+                        onClick = { LabsGlide.reset(ctx) })
                 }
             }
             item { PreferenceCategory(stringResource(R.string.labs_section_counters)) }
@@ -486,6 +527,31 @@ private fun OrderStatsGroup(
         CounterPreference(R.string.labs_order_words, words)
         HitPreference(R.string.labs_order_first_hits, firstHits, words)
         HitPreference(R.string.labs_order_any_hits, anyHits, words)
+    }
+}
+
+@Composable
+private fun GlideResults(feature: GlideFeature, counts: GlideCounts, compare: Boolean) {
+    for (arm in GlideArm.entries) {
+        if ((arm == GlideArm.DAILY) == compare) continue
+        fun n(metric: GlideMetric) = counts[feature, arm, metric]
+        val starts = n(GlideMetric.STARTS)
+        if (starts == 0L) continue
+        val label = when (arm) {
+            GlideArm.DAILY -> R.string.labs_glide_daily
+            GlideArm.ON -> R.string.labs_glide_on
+            GlideArm.OFF -> R.string.labs_glide_off
+        }
+        val trail = feature == GlideFeature.TRAIL
+        val hits = n(if (trail) GlideMetric.TRAILS else GlideMetric.CENTERED)
+        val total = if (trail) starts else n(GlideMetric.LIVE)
+        val rate = if (total == 0L) "—" else String.format(Locale.US, "%.1f%%", hits * 100.0 / total)
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+            Text(stringResource(if (trail) R.string.labs_glide_drawn else R.string.labs_glide_shown,
+                stringResource(label), hits, total, rate), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.labs_glide_totals, starts, n(GlideMetric.CANCELS),
+                n(GlideMetric.FINISHED), n(GlideMetric.DELETES)), style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
 

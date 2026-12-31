@@ -262,7 +262,7 @@ public class LatinIME extends InputMethodService implements
                         latinIme.setSuggestedWords(suggestedWords);
                     } else {
                         latinIme.showGesturePreviewAndSetSuggestions((SuggestedWords) msg.obj,
-                                msg.arg1 == ARG1_DISMISS_GESTURE_FLOATING_PREVIEW_TEXT);
+                                msg.arg1 == ARG1_DISMISS_GESTURE_FLOATING_PREVIEW_TEXT, msg.arg2 != ARG2_UNUSED);
                     }
                     break;
                 case MSG_RESUME_SUGGESTIONS:
@@ -398,12 +398,17 @@ public class LatinIME extends InputMethodService implements
 
         public void showGesturePreviewAndSetSuggestions(final SuggestedWords suggestedWords,
                                                         final boolean dismissGestureFloatingPreviewText) {
+            showGesturePreviewAndSetSuggestions(suggestedWords, dismissGestureFloatingPreviewText, false);
+        }
+
+        public void showGesturePreviewAndSetSuggestions(final SuggestedWords suggestedWords,
+                final boolean dismissGestureFloatingPreviewText, final boolean fresh) {
             removeMessages(MSG_SHOW_GESTURE_PREVIEW_AND_SET_SUGGESTIONS);
             final int arg1 = dismissGestureFloatingPreviewText
                     ? ARG1_DISMISS_GESTURE_FLOATING_PREVIEW_TEXT
                     : ARG1_SHOW_GESTURE_FLOATING_PREVIEW_TEXT;
             obtainMessage(MSG_SHOW_GESTURE_PREVIEW_AND_SET_SUGGESTIONS, arg1,
-                    ARG2_UNUSED, suggestedWords).sendToTarget();
+                    fresh ? 1 : ARG2_UNUSED, suggestedWords).sendToTarget();
         }
 
         public void setSuggestions(final SuggestedWords suggestedWords) {
@@ -860,6 +865,8 @@ public class LatinIME extends InputMethodService implements
 
     private void onStartInputInternal(EditorInfo editorInfo, boolean restarting) {
         if (mCorrectionUndo != null) mCorrectionUndo.finish();
+        finishGlidePreview(false);
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsGlide.INSTANCE.hide(this, !restarting || editorInfo == null);
         super.onStartInput(editorInfo, restarting);
         if (!restarting || editorInfo == null) {
             LabsTouchOffset.INSTANCE.finishField();
@@ -926,6 +933,7 @@ public class LatinIME extends InputMethodService implements
         if ("labs".equals(BuildConfig.BUILD_TYPE)) {
             mCorrectionUndo.start();
             LabsStrip.INSTANCE.onFieldChanged(this, currentSettingsValues, editorInfo);
+            LabsGlide.INSTANCE.field(this, currentSettingsValues, editorInfo, restarting);
             if (mSuggestionStripView != null) mSuggestionStripView.discardTrialRow();
         }
         LabsAutoCorrectCounters.INSTANCE.onFieldChanged(this, currentSettingsValues);
@@ -1057,6 +1065,7 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void onWindowHidden() {
         if (mCorrectionUndo != null) mCorrectionUndo.cancel();
+        finishGlidePreview(false);
         super.onWindowHidden();
         Log.i(TAG, "onWindowHidden");
         final MainKeyboardView mainKeyboardView = mKeyboardSwitcher.getMainKeyboardView();
@@ -1068,6 +1077,8 @@ public class LatinIME extends InputMethodService implements
 
     void onFinishInputInternal() {
         if (mCorrectionUndo != null) mCorrectionUndo.finish();
+        finishGlidePreview(false);
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsGlide.INSTANCE.hide(this, true);
         super.onFinishInput();
         LabsTouchOffset.INSTANCE.finishField();
         if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsStrip.INSTANCE.stop();
@@ -1082,6 +1093,7 @@ public class LatinIME extends InputMethodService implements
 
     void onFinishInputViewInternal(final boolean finishingInput) {
         if (mCorrectionUndo != null) mCorrectionUndo.finish();
+        finishGlidePreview(false);
         super.onFinishInputView(finishingInput);
         Log.i(TAG, "onFinishInputView");
         // Labs-only: hiding the keyboard discards the in-memory word and previous-word context.
@@ -1092,6 +1104,7 @@ public class LatinIME extends InputMethodService implements
         LabsAutoCorrectCounters.INSTANCE.onKeyboardHidden();
         LabsTouchOffset.INSTANCE.onKeyboardHidden();
         if ("labs".equals(BuildConfig.BUILD_TYPE)) {
+            LabsGlide.INSTANCE.hide(this, finishingInput);
             LabsStrip.INSTANCE.hide(this);
             if (mSuggestionStripView != null) mSuggestionStripView.discardTrialRow();
         }
@@ -1479,6 +1492,7 @@ public class LatinIME extends InputMethodService implements
         final boolean canOfferUndo = mCorrectionUndo != null && mCorrectionUndo.beforeKey();
         if ("labs".equals(BuildConfig.BUILD_TYPE)) {
             LabsStrip.INSTANCE.nextKey(event.getKeyCode() == KeyCode.DELETE);
+            LabsGlide.INSTANCE.nextKey(event.getKeyCode() == KeyCode.DELETE);
         }
         if (KeyCode.VOICE_INPUT == event.getKeyCode()) {
             mRichImm.switchToShortcutIme(this);
@@ -1495,6 +1509,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     public void onTextInput(@Nullable String rawText) {
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsGlide.INSTANCE.interrupt();
         if (mCorrectionUndo != null) mCorrectionUndo.cancel();
         if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsStrip.INSTANCE.interrupt();
         if (rawText == null) return;
@@ -1507,10 +1522,20 @@ public class LatinIME extends InputMethodService implements
         mKeyboardSwitcher.onEvent(event, getCurrentAutoCapsState(), getCurrentRecapitalizeState());
     }
 
+    private void finishGlidePreview(final boolean lifted) {
+        if (!"labs".equals(BuildConfig.BUILD_TYPE)) return;
+        if (lifted) LabsGlide.INSTANCE.end();
+        else LabsGlide.INSTANCE.interrupt();
+        if (mSuggestionStripView != null) mSuggestionStripView.discardGlideRow();
+    }
+
     public void onStartBatchInput() {
         if (mCorrectionUndo != null) mCorrectionUndo.cancel();
         if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsStrip.INSTANCE.interrupt();
+        finishGlidePreview(false);
         mInputLogic.onStartBatchInput(mSettings.getCurrent(), mKeyboardSwitcher, mHandler);
+        if ("labs".equals(BuildConfig.BUILD_TYPE))
+            LabsGlide.INSTANCE.start(mInputLogic.currentBatchSequence());
         mGestureConsumer.onGestureStarted(mRichImm.getCurrentSubtypeLocale(), mKeyboardSwitcher.getKeyboard());
     }
 
@@ -1519,11 +1544,13 @@ public class LatinIME extends InputMethodService implements
     }
 
     public void onEndBatchInput(final InputPointers batchPointers) {
+        finishGlidePreview(true);
         mInputLogic.onEndBatchInput(batchPointers);
         mGestureConsumer.onGestureCompleted(batchPointers);
     }
 
     public void onCancelBatchInput() {
+        finishGlidePreview(false);
         mInputLogic.onCancelBatchInput(mHandler);
         mGestureConsumer.onGestureCanceled();
     }
@@ -1543,8 +1570,10 @@ public class LatinIME extends InputMethodService implements
 
     // This method must run on the UI Thread.
     private void showGesturePreviewAndSetSuggestions(@NonNull final SuggestedWords suggestedWords,
-                                              final boolean dismissGestureFloatingPreviewText) {
-        setSuggestions(suggestedWords);
+                                              final boolean dismissGestureFloatingPreviewText, final boolean fresh) {
+        final boolean live = "labs".equals(BuildConfig.BUILD_TYPE)
+                && LabsGlide.INSTANCE.update(suggestedWords, fresh, dismissGestureFloatingPreviewText);
+        setSuggestions(suggestedWords, live);
         final MainKeyboardView mainKeyboardView = mKeyboardSwitcher.getMainKeyboardView();
         mainKeyboardView.showGestureFloatingPreviewText(suggestedWords,
                 dismissGestureFloatingPreviewText /* dismissDelayed */);
@@ -1555,6 +1584,10 @@ public class LatinIME extends InputMethodService implements
     }
 
     private void setSuggestedWords(final SuggestedWords suggestedWords) {
+        setSuggestedWords(suggestedWords, false);
+    }
+
+    private void setSuggestedWords(final SuggestedWords suggestedWords, final boolean liveGlide) {
         // Labs-only: recompute the predicted key for the labs debug feature. No-op on release.
         LabsKeyBoost.INSTANCE.onSuggestions(this, suggestedWords,
                 mInputLogic.getTypedWord(), mInputLogic.isComposingWord());
@@ -1593,7 +1626,7 @@ public class LatinIME extends InputMethodService implements
                     && suggestedWords.mTypedWordInfo != null
                     && suggestedWords.mTypedWordInfo.getWord().equals(mInputLogic.getTypedWord());
             mSuggestionStripView.setSuggestions(suggestedWords,
-                    mRichImm.getCurrentSubtype().isRtlSubtype(), trialRow);
+                    mRichImm.getCurrentSubtype().isRtlSubtype(), trialRow, liveGlide);
             // Auto hide the toolbar if dictionary suggestions are available
             if (currentSettingsValues.mAutoHideToolbar && !noSuggestionsFromDictionaries) {
                 mSuggestionStripView.setToolbarVisibility(false);
@@ -1603,6 +1636,10 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void setSuggestions(final SuggestedWords suggestedWords) {
+        setSuggestions(suggestedWords, false);
+    }
+
+    private void setSuggestions(final SuggestedWords suggestedWords, final boolean liveGlide) {
         if (suggestedWords.isEmpty()) {
             // avoids showing clipboard suggestion when starting gesture typing
             // should be fine, as there will be another suggestion in a few ms
@@ -1610,7 +1647,7 @@ public class LatinIME extends InputMethodService implements
             if (suggestedWords.mInputStyle != SuggestedWords.INPUT_STYLE_UPDATE_BATCH)
                 setNeutralSuggestionStrip();
         } else {
-            setSuggestedWords(suggestedWords);
+            setSuggestedWords(suggestedWords, liveGlide);
         }
         // Cache the auto-correction in accessibility code so we can speak it if the user
         // touches a key that will insert it.
@@ -1628,6 +1665,7 @@ public class LatinIME extends InputMethodService implements
     // interface
     @Override
     public void pickSuggestionManually(final SuggestedWordInfo suggestionInfo) {
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsGlide.INSTANCE.interrupt();
         if (mCorrectionUndo != null) mCorrectionUndo.cancel();
         final InputTransaction completeInputTransaction = mInputLogic.onPickSuggestionManually(
                 mSettings.getCurrent(), suggestionInfo,

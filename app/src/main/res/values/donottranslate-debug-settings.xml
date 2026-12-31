@@ -88,6 +88,23 @@
     <string name="labs_strip_pill_hint" translatable="false">Highlight a pending correction. Count only runs with a visible correction. Reverts use the existing 3 s window.</string>
     <string name="labs_strip_on" translatable="false">Changed</string>
     <string name="labs_strip_reset" translatable="false">Reset strip counters</string>
+    <string name="labs_glide_title" translatable="false">Glide typing</string>
+    <string name="labs_glide_missing" translatable="false">Glide library unavailable</string>
+    <string name="labs_glide_disabled" translatable="false">Library loaded · Glide typing off</string>
+    <string name="labs_glide_ready" translatable="false">Library loaded · Glide typing on</string>
+    <string name="labs_glide_trail" translatable="false">Grey glide trail</string>
+    <string name="labs_glide_trail_hint" translatable="false">Use neutral grey on iOS 27 Dark. Keeps your trail visibility and fade settings.</string>
+    <string name="labs_glide_center" translatable="false">Live glide suggestions</string>
+    <string name="labs_glide_center_hint" translatable="false">Brighten the leading word in the centre while you swipe. Keeps the floating preview setting and final word selection.</string>
+    <string name="labs_glide_compare" translatable="false">Compare glide changes</string>
+    <string name="labs_glide_compare_hint" translatable="false">Randomly switch each enabled change on or off per field. Daily totals stay separate. A quick delete is the first key after lift within 1.5 seconds.</string>
+    <string name="labs_glide_reset" translatable="false">Reset glide counters</string>
+    <string name="labs_glide_daily" translatable="false">Daily</string>
+    <string name="labs_glide_on" translatable="false">On</string>
+    <string name="labs_glide_off" translatable="false">Off</string>
+    <string name="labs_glide_drawn" translatable="false">%1$s · Trail drawn on %2$d/%3$d starts (%4$s)</string>
+    <string name="labs_glide_shown" translatable="false">%1$s · Leader centred on %2$d/%3$d live glides (%4$s)</string>
+    <string name="labs_glide_totals" translatable="false">%1$d starts · %2$d cancelled · %3$d finished · %4$d quick deletes</string>
     <string name="labs_undo_title" translatable="false">Autocorrection undo chip</string>
     <string name="labs_undo_hint" translatable="false">Show Undo for 5 seconds after autocorrection. New input dismisses it. Undo works only if the corrected word and separator still match at the cursor. Independent of strip A/B.</string>
     <string name="labs_undo_action" translatable="false">Undo</string>

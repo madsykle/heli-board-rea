@@ -12,6 +12,98 @@ import kotlin.test.assertTrue
 
 class LabsStripTest {
     @Test
+    fun glideSlotsFollowDecoderOrderRegardlessOfFloatingPreviewOrCapitalisation() {
+        val layouts = listOf(intArrayOf(-1, -1, -1), intArrayOf(-1, 0, -1),
+            intArrayOf(1, 0, -1), intArrayOf(1, 0, 2))
+        for (size in listOf(4, 3, 2, 1, 0, 12)) {
+            val slots = glideSlots(size)
+            assertContentEquals(layouts[minOf(size, 3)], slots.indices)
+            assertEquals(minOf(size, 3), slots.overflow)
+            assertEquals((0 until size).toList(),
+                slots.indices.filter { it >= 0 }.sorted() + (slots.overflow until size))
+        }
+    }
+
+    @Test
+    fun glideIgnoresFallbackStaleObsoleteTailAndCancelledUpdates() {
+        val trial = GlideTrial()
+        val feature = GlideFeature.CENTER
+        trial.field(feature.bit, false, false)
+        fun update(id: Int, fresh: Boolean = true, batch: Boolean = true,
+                   obsolete: Boolean = false, tail: Boolean = false) =
+            trial.update(id, fresh, batch, obsolete, tail)
+        trial.start(7)
+        assertFalse(update(6))
+        assertFalse(update(7, fresh = false))
+        assertFalse(update(7, batch = false))
+        assertFalse(update(7, obsolete = true))
+        assertFalse(update(7, tail = true))
+        trial.drewCenter(7)
+        trial.end(10)
+        assertFalse(update(7))
+        trial.start(9)
+        assertTrue(update(9))
+        trial.interrupt()
+        assertFalse(update(9))
+        trial.start(10)
+        assertFalse(update(9))
+        assertTrue(update(10))
+        trial.drewCenter(9)
+        trial.end(100)
+        trial.drewCenter(10)
+        fun n(metric: GlideMetric) = trial.counts[feature, GlideArm.DAILY, metric]
+        assertEquals(3L, n(GlideMetric.STARTS))
+        assertEquals(1L, n(GlideMetric.CANCELS))
+        assertEquals(2L, n(GlideMetric.FINISHED))
+        assertEquals(1L, n(GlideMetric.LIVE))
+        assertEquals(0L, n(GlideMetric.CENTERED))
+    }
+
+    @Test
+    fun glideCountsOncePerGestureAndSeparatesDailyFromFieldComparison() {
+        var tosses = 0
+        val trial = GlideTrial { ++tosses % 2 == 0 }
+        val trail = GlideFeature.TRAIL
+        val center = GlideFeature.CENTER
+        val mask = trail.bit or center.bit
+        trial.start(1)
+        trial.drewTrail()
+        assertFalse(trial.update(1, true, true, false, false))
+        assertFalse(trial.dirty)
+        trial.field(mask, true, false)
+        trial.field(mask, true, true)
+        assertEquals(2, tosses)
+        assertTrue(trial.applied(center))
+        assertFalse(trial.applied(trail))
+        trial.start(3)
+        repeat(3) {
+            trial.drewTrail()
+            assertTrue(trial.update(3, true, true, false, false))
+            trial.drewCenter(3)
+        }
+        trial.end(100)
+        trial.end(101)
+        trial.nextKey(true, 1600)
+        trial.nextKey(true, 1600)
+        assertEquals(1L, trial.counts[trail, GlideArm.OFF, GlideMetric.TRAILS])
+        assertEquals(1L, trial.counts[center, GlideArm.ON, GlideMetric.CENTERED])
+        assertEquals(1L, trial.counts[center, GlideArm.ON, GlideMetric.DELETES])
+        trial.field(mask, false, false)
+        assertTrue(trial.applied(center) && trial.applied(trail))
+        trial.start(5)
+        trial.end(100)
+        trial.nextKey(false, 120)
+        trial.nextKey(true, 121)
+        trial.start(7)
+        trial.end(200)
+        trial.nextKey(true, 1701)
+        assertEquals(0L, trial.counts[center, GlideArm.DAILY, GlideMetric.DELETES])
+        assertEquals(2L, trial.counts[trail, GlideArm.DAILY, GlideMetric.FINISHED])
+        trial.field(0, false, false)
+        assertFalse(trial.applied(center) || trial.applied(trail))
+    }
+
+    @Test
     fun undoRequiresTheEntireEditorWindowIncludingOneSeparator() {
         fun matches(window: CharSequence?) = matchesUndoSuffix(window, "abc", " ")
         assertTrue(matches(StringBuilder("abc ")))

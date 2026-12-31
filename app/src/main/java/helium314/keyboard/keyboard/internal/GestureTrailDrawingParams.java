@@ -23,7 +23,12 @@ final class GestureTrailDrawingParams {
     private static final int FADEOUT_START_DELAY_FOR_DEBUG = 2000; // millisecond
     private static final int FADEOUT_DURATION_FOR_DEBUG = 200; // millisecond
 
-    public final int mTrailColor;
+    private final int mThemeColor;
+    int mTrailColor;
+
+    void selectColor(final boolean grey) {
+        mTrailColor = grey ? (mThemeColor & 0xFF000000) | 0x00B8B8B8 : mThemeColor;
+    }
     public final float mTrailStartWidth;
     public final float mTrailEndWidth;
     public final float mTrailBodyRatio;
@@ -36,7 +41,8 @@ final class GestureTrailDrawingParams {
     public final int mTrailLingerDuration;
 
     public GestureTrailDrawingParams(final TypedArray mainKeyboardViewAttr) {
-        mTrailColor = Settings.getValues().mColors.get(ColorType.GESTURE_TRAIL);
+        mThemeColor = Settings.getValues().mColors.get(ColorType.GESTURE_TRAIL);
+        mTrailColor = mThemeColor;
         mTrailStartWidth = mainKeyboardViewAttr.getDimension(
                 R.styleable.MainKeyboardView_gestureTrailStartWidth, 0.0f);
         mTrailEndWidth = mainKeyboardViewAttr.getDimension(

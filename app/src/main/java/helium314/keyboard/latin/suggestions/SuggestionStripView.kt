@@ -43,6 +43,8 @@ import helium314.keyboard.latin.AudioAndHapticFeedbackManager
 import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.LabsDarkStyle
+import helium314.keyboard.latin.LabsGlide
+import helium314.keyboard.latin.glideSlots
 import helium314.keyboard.latin.LabsStrip
 import helium314.keyboard.latin.LabsUndoStats
 import helium314.keyboard.latin.drawCorrectionPill
@@ -418,13 +420,18 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private var drawnMask = 0
     private var measured = false
     private var remapped = false
+    private var glideRow = false
+    private var measureGlide = false
 
     @JvmOverloads
-    fun setSuggestions(suggestions: SuggestedWords, isRtlLanguage: Boolean, trialRow: Boolean = false) {
+    fun setSuggestions(suggestions: SuggestedWords, isRtlLanguage: Boolean, trialRow: Boolean = false,
+                       liveGlide: Boolean = false) {
         clear()
         setRtl(isRtlLanguage)
         suggestedWords = suggestions
-        if (trialRow && LabsStrip.isActive() && !DEBUG_SUGGESTIONS && layoutHelper.mSuggestionsCountInStrip == 3 &&
+        measureGlide = liveGlide && !DEBUG_SUGGESTIONS && layoutHelper.mSuggestionsCountInStrip == 3
+        glideRow = measureGlide && LabsGlide.center()
+        if (!liveGlide && trialRow && LabsStrip.isActive() && !DEBUG_SUGGESTIONS && layoutHelper.mSuggestionsCountInStrip == 3 &&
             !suggestions.isPunctuationSuggestions && suggestions.size() > 0 &&
             suggestions.getInfo(0) === suggestions.typedWordInfo && suggestions.getWord(0).isNotEmpty()) {
             val eligible = showStripRow(
@@ -441,7 +448,12 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 remapped = LabsStrip.applied(StripFeature.ROLES) || LabsStrip.applied(StripFeature.WIDTHS)
             }
         }
-        startIndexOfMoreSuggestions = if (remapped) {
+        startIndexOfMoreSuggestions = if (glideRow) {
+            val slots = glideSlots(suggestions.size())
+            layoutHelper.layoutTrial(context, suggestions, suggestionsStrip, slots.indices,
+                slots.overflow, false, true, 0, true)
+            slots.overflow
+        } else if (remapped) {
             val roles = LabsStrip.applied(StripFeature.ROLES)
             val equal = LabsStrip.applied(StripFeature.WIDTHS)
             val emojiWidth = 44.dpToPx(resources)
@@ -450,7 +462,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             val slots = stripSlots(suggestions.size(), suggestions.mWillAutoCorrect, roles, extras,
                 suggestions::getWord) { suggestions.getInfo(it).isEmoji }
             layoutHelper.layoutTrial(context, suggestions, suggestionsStrip, slots.indices,
-                slots.overflow, roles, equal, emojiWidth)
+                slots.overflow, roles, equal, emojiWidth, false)
             slots.overflow
         } else layoutHelper.layoutAndReturnStartIndexOfMoreSuggestions(
             context, suggestedWords, suggestionsStrip, this
@@ -485,6 +497,22 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             }
         }
         super.dispatchDraw(canvas)
+        if (measureGlide && suggestionsStrip.isShown && suggestionsStrip.alpha > 0f && !toolbarContainer.isVisible) {
+            val center = wordViews[1]
+            if (center.parent === suggestionsStrip && center.tag == 0 && center.isShown &&
+                center.width > 0 && center.height > 0 && center.text.isNotEmpty()) {
+                LabsGlide.drewCenter(suggestedWords.mSequenceNumber)
+                measureGlide = false
+            }
+        }
+    }
+
+    fun discardGlideRow() {
+        measureGlide = false
+        if (!glideRow) return
+        clear()
+        suggestedWords = SuggestedWords.getEmptyInstance()
+        startIndexOfMoreSuggestions = 0
     }
 
     // An input session may end without another setSuggestions call.
@@ -534,7 +562,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     // overrides: necessarily public, but not used from outside
 
     override fun onSharedPreferenceChanged(prefs: SharedPreferences, key: String?) {
-        if (key == Settings.PREF_ALWAYS_INCOGNITO_MODE) dismissCorrectionUndo()
+        if (key == Settings.PREF_ALWAYS_INCOGNITO_MODE) {
+            discardGlideRow()
+            dismissCorrectionUndo()
+        }
         setToolbarButtonsActivatedStateOnPrefChange(pinnedKeys, key)
         setToolbarButtonsActivatedStateOnPrefChange(toolbar, key)
         if (trialGeneration >= 0 && (key == Settings.PREF_ALWAYS_INCOGNITO_MODE || key == LabsStrip.PREF_COMPARE ||
@@ -776,7 +807,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     private fun clear() {
-        if (trialGeneration >= 0) {
+        measureGlide = false
+        if (trialGeneration >= 0 || glideRow) {
+            glideRow = false
             // A delayed View.performClick must never resolve its tag against the next list.
             for (i in 0..4) {
                 wordViews[i].cancelPendingInputEvents()

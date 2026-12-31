@@ -318,10 +318,10 @@ final class SuggestionStripLayoutHelper {
         params.gravity = Gravity.CENTER;
     }
 
-    // Labs typing rows only. Every tag remains an index into the original SuggestedWords.
+    // Labs typing and live glide rows only. Every tag remains an index into the original SuggestedWords.
     void layoutTrial(final Context context, final SuggestedWords words, final ViewGroup strip,
             final int[] indices, final int overflow, final boolean quote, final boolean equal,
-            final int emojiWidth) {
+            final int emojiWidth, final boolean glide) {
         mMoreSuggestionsAvailable = overflow < words.size();
         final int available = strip.getWidth() - mDividerWidth * (indices.length - 1)
                 - emojiWidth * (indices.length - 3);
@@ -338,15 +338,18 @@ final class SuggestionStripLayoutHelper {
                 view.setText(null);
             } else {
                 view.setTag(index);
-                view.setText(quote && pos == 0 ? "“" + words.getLabel(index) + "”"
+                view.setText(glide ? words.getLabel(index)
+                        : quote && pos == 0 ? "“" + words.getLabel(index) + "”"
                         : getStyledSuggestedWord(words, index));
-                view.setTextColor(getSuggestionTextColor(words, index));
+                view.setTextColor(glide ? (pos == 1 ? Color.WHITE : 0xFFB9B9BE)
+                        : getSuggestionTextColor(words, index));
                 KeyboardTypeface.applyToTextView(view);
             }
             final float weight = equal ? 1f / 3f : getSuggestionWeight(pos);
             final int width = pos >= 3 ? emojiWidth : (int) (available * weight);
             layoutWord(context, pos, Math.max(0, width - mPadding));
             if (index >= 0) view.setContentDescription(words.getLabel(index));
+            else if (glide) view.setContentDescription(null);
             strip.addView(view);
             setLayoutWeight(view, pos >= 3 ? 0f : weight, ViewGroup.LayoutParams.MATCH_PARENT);
             if (pos >= 3) view.getLayoutParams().width = emojiWidth;
