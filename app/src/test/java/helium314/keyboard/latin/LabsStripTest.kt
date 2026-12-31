@@ -67,10 +67,10 @@ class LabsStripTest {
             replaceUndoSelection(start, 8, { a, b ->
                 if (selectable) range = a to b
                 selectable
-            }, { matches && range == (4 to 8) }, { active }) {
+            }, { range == (4 to 8) }, { matches }, { active }, {
                 commits++
                 accepted
-            }
+            }, {}, { true }, {})
         assertFalse(attempt(start = -1))
         assertFalse(attempt(selectable = false))
         assertFalse(attempt(matches = false))
@@ -83,6 +83,36 @@ class LabsStripTest {
         assertEquals(1, commits)
         assertTrue(attempt())
         assertEquals(2, commits)
+    }
+
+    @Test
+    fun undoRestoresOnlyItsOwnSelectionAndAlwaysRefreshesAfterBatchFailure() {
+        var range = 8 to 8
+        var refreshed = 0
+        fun attempt(move: Boolean, failBatch: Boolean) =
+            replaceUndoSelection(4, 8, { a, b -> range = a to b; true },
+                { range == (4 to 8) }, { true }, { true }, { true },
+                { if (failBatch) error("editor disconnected") },
+                { if (move) range = 2 to 5; false }, { refreshed++ })
+        assertFalse(attempt(move = true, failBatch = false))
+        assertEquals(2 to 5, range)
+        assertFalse(attempt(move = false, failBatch = false))
+        assertEquals(8 to 8, range)
+        kotlin.test.assertFailsWith<IllegalStateException> { attempt(move = false, failBatch = true) }
+        assertEquals(8 to 8, range)
+        assertEquals(3, refreshed)
+    }
+
+    @Test
+    fun undoIgnoresOnlyLateIntermediateCursorUpdatesBeforeTheSeparatorLands() {
+        val guard = UndoGuard()
+        val token = guard.arm(8, 10)
+        assertTrue(guard.acceptsUpdate(token, 7, 7, true, true, 25))
+        assertTrue(guard.acceptsUpdate(token, 8, 8, false, true, 35))
+        assertFalse(guard.acceptsUpdate(token, 7, 7, true, true, 40))
+        assertFalse(guard.acceptsUpdate(guard.arm(8, 10), 7, 7, false, false, 25))
+        assertFalse(guard.acceptsUpdate(guard.arm(8, 10), 7, 7, true, true, 110))
+        assertFalse(guard.acceptsUpdate(guard.arm(8, 10), 6, 7, false, true, 25))
     }
 
     @Test

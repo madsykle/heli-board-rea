@@ -1117,7 +1117,8 @@ public class LatinIME extends InputMethodService implements
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd,
                 composingSpanStart, composingSpanEnd);
         if (mCorrectionUndo != null) {
-            mCorrectionUndo.selection(newSelStart, newSelEnd, composingSpanStart, composingSpanEnd);
+            mCorrectionUndo.selection(oldSelStart, oldSelEnd, newSelStart, newSelEnd,
+                    composingSpanStart, composingSpanEnd);
         }
         if (DebugFlags.DEBUG_ENABLED) {
             Log.i(TAG, "onUpdateSelection: oss=" + oldSelStart + ", ose=" + oldSelEnd

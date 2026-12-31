@@ -71,10 +71,11 @@ class LabsCorrectionUndo(private val ime: LatinIME) : SharedPreferences.OnShared
         return enabled && logic.isComposingTapInput
     }
 
-    fun selection(start: Int, end: Int, composingStart: Int, composingEnd: Int) {
+    fun selection(oldStart: Int, oldEnd: Int, start: Int, end: Int, composingStart: Int, composingEnd: Int) {
         if (token == 0L) return
-        if (composingStart >= 0 || composingEnd >= 0 ||
-            !guard.valid(token, start, end, SystemClock.uptimeMillis())) cancel()
+        val belated = connection.isBelatedExpectedUpdate(oldStart, start, oldEnd, end, composingStart, composingEnd)
+        if (!guard.acceptsUpdate(token, start, end, composingStart >= 0 || composingEnd >= 0,
+                belated, SystemClock.uptimeMillis())) cancel()
     }
 
     fun afterCorrection(view: SuggestionStripView) {
@@ -160,32 +161,38 @@ class LabsCorrectionUndo(private val ime: LatinIME) : SharedPreferences.OnShared
             return false
         // Android 11 has no compare-and-replace. Check the actual selected range and its
         // contents within one batch, then replace it in a single commit, never with Delete.
+        val newSize = last.mTypedWord.length + last.mSeparatorString.length
+        val newCursor = cursor - size + newSize
         if (!ic.beginBatchEdit()) return false
-        val result = try {
-            replaceUndoSelection(cursor - size, cursor, ic::setSelection, {
-                at(cursor - size, cursor) &&
-                    matchesUndoSuffix(ic.getSelectedText(0), last.mCommittedWord, last.mSeparatorString)
-            }, {
+        val verified = replaceUndoSelection(cursor - size, cursor, ic::setSelection,
+            ownsSelection = { ime.currentInputConnection === ic && at(cursor - size, cursor) },
+            selectedMatches = {
+                matchesUndoSuffix(ic.getSelectedText(0), last.mCommittedWord, last.mSeparatorString)
+            },
+            consume = {
                 current(id) && ime.currentInputConnection === ic && logic.mLastComposedWord === last &&
                     SystemClock.uptimeMillis() - started <= 250 &&
                     guard.consume(id, cursor, cursor, SystemClock.uptimeMillis())
-            }, {
-                ic.commitText(last.mTypedWord + last.mSeparatorString, 1)
+            },
+            commit = { ic.commitText(last.mTypedWord + last.mSeparatorString, 1) },
+            endBatch = { ic.endBatchEdit() },
+            verify = {
+                ime.currentInputConnection === ic && at(newCursor, newCursor) &&
+                    matchesUndoSuffix(ic.getTextBeforeCursor(newSize, 0), last.mTypedWord, last.mSeparatorString)
+            },
+            refresh = {
+                // Even a failed batch can change text without moving the cursor.
+                last.deactivate()
+                if (ime.currentInputConnection === ic) {
+                    val range = try { ic.getExtractedText(request, 0) } catch (_: RuntimeException) { null }
+                    val start = range?.let { it.startOffset + it.selectionStart } ?: -1
+                    val end = range?.let { it.startOffset + it.selectionEnd } ?: -1
+                    connection.resetCachesUponCursorMoveAndReturnSuccess(start, end, false)
+                    ime.mHandler.postUpdateShiftState()
+                    ime.mHandler.postUpdateSuggestionStrip(SuggestedWords.INPUT_STYLE_NONE)
+                }
             })
-        } finally {
-            ic.endBatchEdit()
-        }
-        if (!result) return false
-        // Remote editors can acknowledge a request and subsequently reject or transform it.
-        last.deactivate()
-        val newSize = last.mTypedWord.length + last.mSeparatorString.length
-        val newCursor = cursor - size + newSize
-        if (!at(newCursor, newCursor) ||
-            !matchesUndoSuffix(ic.getTextBeforeCursor(newSize, 0), last.mTypedWord, last.mSeparatorString))
-            return false
-        logic.finishCorrectionUndo(Settings.getValues(), newCursor)
-        ime.mHandler.postUpdateShiftState()
-        ime.mHandler.postUpdateSuggestionStrip(SuggestedWords.INPUT_STYLE_NONE)
-        return true
+        if (verified) logic.finishCorrectionUndo(Settings.getValues())
+        return verified
     }
 }
