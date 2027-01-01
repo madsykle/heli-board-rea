@@ -13,6 +13,13 @@ internal class RefinementMode(private val base: String, private val toss: () -> 
 
     fun choose() = compare != true || toss()
 
+    // Randomise the first of a pair, then fill the missing arm. Daily use stays on.
+    fun choosePaired(original: Long, variant: Long): Boolean = when {
+        compare != true -> true
+        original == variant -> toss()
+        else -> original > variant
+    }
+
     fun select(next: Boolean, finish: () -> Unit): Boolean {
         if (compare == next) return false
         if (compare != null) finish()

@@ -94,10 +94,12 @@
     <string name="labs_url_strip_height" translatable="false">%1$s · %2$d fields · %3$d px</string>
     <string name="labs_url_strip_reset" translatable="false">Reset URL heights</string>
     <string name="labs_key_render" translatable="false">Faster key highlights</string>
-    <string name="labs_key_render_hint" translatable="false">Try a simpler highlight in Refined dark. Compare average grid draw time and slow frames by field. Requires hardware rendering and whole pixels per dp.</string>
+    <string name="labs_key_render_hint" translatable="false">In comparison mode, each pair of fields uses both styles in random order. Requires Refined dark, hardware rendering and whole pixels per dp.</string>
     <string name="labs_key_render_original" translatable="false">Original</string>
     <string name="labs_key_render_band" translatable="false">Simple highlight</string>
     <string name="labs_key_render_result" translatable="false">%1$s · %2$d grid draws · %3$s ms average</string>
+    <string name="labs_key_render_fields" translatable="false">Fields drawn since pairing began · %1$d</string>
+    <string name="labs_key_render_empty" translatable="false">%1$s · No grid draws yet</string>
     <string name="labs_key_render_reset" translatable="false">Reset key drawing timings</string>
     <string name="labs_preview_title" translatable="false">Faster key previews</string>
     <string name="labs_preview_hint" translatable="false">With Refined dark and key previews on, skip the extra size calculation. Compare average setup and first draw times. Lower is better.</string>
@@ -111,6 +113,7 @@
     <string name="labs_frames_unavailable" translatable="false">Keyboard rendering · No frame data</string>
     <string name="labs_frame_budget" translatable="false">%1$d keyboard frames at %2$s Hz\nRender time over one interval %3$s · over two %4$s</string>
     <string name="labs_frame_reports" translatable="false">%1$d frame reports dropped</string>
+    <string name="labs_preview_timings" translatable="false">Key preview timings</string>
     <string name="labs_preview_reset" translatable="false">Reset preview timings</string>
     <string name="labs_glide_title" translatable="false">Glide typing</string>
     <string name="labs_glide_missing" translatable="false">Glide library unavailable</string>

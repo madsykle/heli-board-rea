@@ -219,12 +219,8 @@ fun LabsScreen(
                         key = LabsPreview.PREF_KEY, default = false,
                         description = stringResource(R.string.labs_preview_hint),
                         onCheckedChange = { if (!it) LabsPreview.disable() })
-                    PreviewResults(preview)
                 }
-                if (preview.values.any { it > 0 }) item {
-                    Preference(name = stringResource(R.string.labs_preview_reset),
-                        onClick = { LabsPreview.reset(ctx) })
-                }
+                // Keep the switches above both sets of results as their heights change.
                 item {
                     SwitchPreference(name = stringResource(R.string.labs_key_render),
                         key = LabsKeyRendering.PREF_KEY, default = false,
@@ -232,13 +228,20 @@ fun LabsScreen(
                         onCheckedChange = { if (!it) LabsKeyRendering.disable() })
                     for (band in listOf(false, true)) {
                         val draws = rendering[band, PreviewMetric.GRID_DRAWS]
-                        if (draws == 0L) continue
                         val label = stringResource(if (band) R.string.labs_key_render_band
                             else R.string.labs_key_render_original)
+                        if (draws == 0L) {
+                            if (compareRefinements && rendering[!band, PreviewMetric.GRID_DRAWS] > 0L)
+                                Text(stringResource(R.string.labs_key_render_empty, label),
+                                    Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.bodySmall)
+                            continue
+                        }
                         val mean = rendering[band, PreviewMetric.GRID_NS] / 1_000_000.0 / draws
                         Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
                             Text(stringResource(R.string.labs_key_render_result, label, draws,
                                 String.format(Locale.US, "%.2f", mean)), style = MaterialTheme.typography.titleSmall)
+                            if (compareRefinements) Text(stringResource(R.string.labs_key_render_fields,
+                                rendering[band, PreviewMetric.GRID_FIELDS]), style = MaterialTheme.typography.bodySmall)
                             WindowFrameResults(rendering, band)
                         }
                     }
@@ -246,6 +249,14 @@ fun LabsScreen(
                 if (rendering.values.any { it > 0 }) item {
                     Preference(name = stringResource(R.string.labs_key_render_reset),
                         onClick = { LabsKeyRendering.reset(ctx) })
+                }
+                if (preview.values.any { it > 0 }) item {
+                    Text(stringResource(R.string.labs_preview_timings),
+                        Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.titleSmall)
+                    PreviewResults(preview)
+                    Preference(name = stringResource(R.string.labs_preview_reset),
+                        onClick = { LabsPreview.reset(ctx) })
                 }
                 item { ReleaseControls(compareRefinements) }
                 item { TrackpadFeedbackControls(compareRefinements) }

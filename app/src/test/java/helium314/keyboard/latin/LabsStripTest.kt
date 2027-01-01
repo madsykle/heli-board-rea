@@ -140,6 +140,68 @@ class LabsStripTest {
     }
 
     @Test
+    fun highlightPairsCountDrawnFieldsOnceAcrossRestartsAndReloads() {
+        var tosses = 0
+        val mode = RefinementMode("grid_") { ++tosses == 1 }
+        mode.select(true) {}
+        val trial = highlightTrial(mode)
+        // An older build recorded time and draws but cannot tell us how many fields drew.
+        trial.counts.add(false, PreviewMetric.GRID_DRAWS, 20)
+        trial.start(false)
+        assertTrue(trial.single)
+        trial.gridDraw(-1)
+        assertFalse(trial.gridDrawn)
+        trial.gridDraw(20)
+        trial.stop(false)
+        trial.start(true)
+        assertTrue(trial.gridDrawn)
+        assertTrue(trial.single)
+        trial.gridDraw(30)
+        assertEquals(1L, trial.counts[true, PreviewMetric.GRID_FIELDS])
+        assertEquals(2L, trial.counts[true, PreviewMetric.GRID_DRAWS])
+
+        val next = highlightTrial(mode)
+        trial.counts.values.copyInto(next.counts.values)
+        next.start(false)
+        assertFalse(next.single)
+        assertFalse(next.gridDrawn)
+        next.stop(true) // A hidden field never drew, so the pair is still open.
+        next.gridDraw(10)
+        next.start(true)
+        assertFalse(next.single)
+        assertEquals(1, tosses)
+        next.gridDraw(40)
+        assertEquals(1L, next.counts[false, PreviewMetric.GRID_FIELDS])
+        assertEquals(21L, next.counts[false, PreviewMetric.GRID_DRAWS])
+        next.start(false)
+        assertFalse(next.gridDrawn)
+        assertFalse(next.single)
+        next.gridDraw(50)
+        next.start(false)
+        assertTrue(next.single)
+        next.gridDraw(60)
+        assertEquals(2, tosses)
+        for (arm in listOf(false, true)) assertEquals(2L, next.counts[arm, PreviewMetric.GRID_FIELDS])
+    }
+
+    @Test
+    fun dailyHighlightsStayOnAndOtherRefinementsKeepIndependentChoices() {
+        var tosses = 0
+        val mode = RefinementMode("grid_") { ++tosses > 0 }
+        val trial = highlightTrial(mode)
+        mode.select(false) {}
+        repeat(4) {
+            trial.start(false)
+            assertTrue(trial.single)
+            trial.gridDraw(10)
+        }
+        assertEquals(0, tosses)
+        mode.select(true) { trial.stop(true) }
+        repeat(3) { assertTrue(mode.choose()) }
+        assertEquals(3, tosses)
+    }
+
+    @Test
     fun gridTimingsStayInTheirAssignedFieldAndSeparateFromPreviewData() {
         var tosses = 0
         val rendering = PreviewTrial { ++tosses == 1 }

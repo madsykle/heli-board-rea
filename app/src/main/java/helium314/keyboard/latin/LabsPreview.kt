@@ -31,7 +31,7 @@ internal enum class PreviewEntrance {
 internal enum class PreviewMetric {
     REUSED, SETUP_US, NEW, NEW_SETUP_US, DRAWN, DRAW_US, MISSED,
     INPUT_MS, INPUT_FAST, INPUT_MID, INPUT_SLOW,
-    WARM, OVER_ONE, OVER_TWO, REPORTS_LOST, MIN_HZ, MAX_HZ, GRID_DRAWS, GRID_NS
+    WARM, OVER_ONE, OVER_TWO, REPORTS_LOST, MIN_HZ, MAX_HZ, GRID_DRAWS, GRID_NS, GRID_FIELDS
 }
 
 internal class PreviewCounts(val values: LongArray = LongArray(2 * PreviewMetric.entries.size)) {
@@ -55,9 +55,11 @@ internal class PreviewCounts(val values: LongArray = LongArray(2 * PreviewMetric
 }
 
 /** A field restart keeps the assignment but invalidates pending frames from the old view. */
-internal class PreviewTrial(private val toss: () -> Boolean = { Random.nextBoolean() }) {
+internal class PreviewTrial(private val toss: (PreviewCounts) -> Boolean = { Random.nextBoolean() }) {
     val counts = PreviewCounts()
     private var assigned = false
+    var gridDrawn = false
+        private set
     var single = false
         private set
     var active = false
@@ -68,7 +70,10 @@ internal class PreviewTrial(private val toss: () -> Boolean = { Random.nextBoole
         private set
 
     fun start(restarting: Boolean) {
-        if (!restarting || !assigned) single = toss()
+        if (!restarting || !assigned) {
+            single = toss(counts)
+            gridDrawn = false
+        }
         assigned = true
         active = true
         generation++
@@ -104,6 +109,10 @@ internal class PreviewTrial(private val toss: () -> Boolean = { Random.nextBoole
 
     fun gridDraw(elapsedNs: Long) {
         if (!active || elapsedNs < 0) return
+        if (!gridDrawn) {
+            counts.add(single, PreviewMetric.GRID_FIELDS)
+            gridDrawn = true
+        }
         counts.add(single, PreviewMetric.GRID_DRAWS)
         counts.add(single, PreviewMetric.GRID_NS, elapsedNs)
         dirty = true
@@ -132,7 +141,7 @@ object LabsPreview {
     const val PREF_KEY = "labs_preview_single_measure"
     private const val PREFIX = LabsStrip.COUNTER_PREFIX + "preview_"
     private val mode = RefinementMode(PREFIX)
-    private val trial = PreviewTrial(mode::choose)
+    private val trial = PreviewTrial { mode.choose() }
     private var frames: AutoCloseable? = null
     internal val results = MutableStateFlow(PreviewCounts())
 

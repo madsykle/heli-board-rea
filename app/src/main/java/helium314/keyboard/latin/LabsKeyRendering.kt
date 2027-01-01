@@ -9,11 +9,15 @@ import helium314.keyboard.latin.settings.SettingsValues
 import helium314.keyboard.latin.utils.prefs
 import kotlinx.coroutines.flow.MutableStateFlow
 
+internal fun highlightTrial(mode: RefinementMode) = PreviewTrial { counts ->
+    mode.choosePaired(counts[false, PreviewMetric.GRID_FIELDS], counts[true, PreviewMetric.GRID_FIELDS])
+}
+
 /** Independent field assignment and counters. Share the preview trial's timing arithmetic. */
 object LabsKeyRendering {
     const val PREF_KEY = "labs_key_highlight"
     private val mode = RefinementMode("labs_key_highlight_counts_")
-    private val trial = PreviewTrial(mode::choose)
+    private val trial = highlightTrial(mode)
     private var frames: AutoCloseable? = null
     internal val results = MutableStateFlow(PreviewCounts())
 
@@ -39,7 +43,7 @@ object LabsKeyRendering {
         trial.start(restarting)
         frames?.close()
         if (Build.VERSION.SDK_INT >= 24) {
-            frames = ime.window.window?.let { PreviewWindowFrames(it, trial, ::active) }
+            frames = ime.window.window?.let { PreviewWindowFrames(it, trial) { trial.gridDrawn && active() } }
         }
     }
 
