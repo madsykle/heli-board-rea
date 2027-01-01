@@ -101,7 +101,7 @@ public final class KeyPreviewChoreographer {
 
     public void placeAndShowKeyPreview(final Key key, final KeyboardIconsSet iconsSet,
             final KeyDrawParams drawParams, final int fullKeyboardViewWidth, final int[] keyboardOrigin,
-            final ViewGroup placerView) {
+            final ViewGroup placerView, final long downTime) {
         final boolean refined = "labs".equals(BuildConfig.BUILD_TYPE)
                 && Settings.getValues().mColors.getRefinedDark();
         final boolean timing = "labs".equals(BuildConfig.BUILD_TYPE) && LabsPreview.INSTANCE.active();
@@ -111,7 +111,7 @@ public final class KeyPreviewChoreographer {
                 : mShowingKeyPreviewViews.remove(key);
         final boolean visible = refined && existing != null;
         final KeyPreviewView keyPreviewView = existing != null ? existing : obtainKeyPreviewView(placerView);
-        if (timing && !visible) keyPreviewView.beginFirstDraw(start);
+        if (timing && !visible) keyPreviewView.beginFirstDraw(start, downTime);
         placeKeyPreview(key, keyPreviewView, iconsSet, drawParams, fullKeyboardViewWidth, keyboardOrigin,
                 timing && LabsPreview.INSTANCE.single());
         showKeyPreview(key, keyPreviewView, refined, visible);

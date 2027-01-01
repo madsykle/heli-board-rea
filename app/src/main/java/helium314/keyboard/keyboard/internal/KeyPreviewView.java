@@ -10,6 +10,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
+import android.os.SystemClock;
 import android.text.TextPaint;
 import android.text.TextUtils;
 import android.util.AttributeSet;
@@ -37,13 +38,15 @@ public class KeyPreviewView extends TextView {
     // Keep each pointer's timing on its own pooled view. No callback retains the originating key.
     private long mPreviewStart;
     private long mPreviewGeneration;
+    private long mInputTime = -1;
     private boolean mReused;
 
     void markReused() { mReused = true; }
     boolean wasReused() { return mReused; }
 
-    void beginFirstDraw(final long start) {
+    void beginFirstDraw(final long start, final long downTime) {
         finishFirstDraw(false);
+        mInputTime = downTime;
         mPreviewGeneration = LabsPreview.INSTANCE.generation();
         mPreviewStart = start;
     }
@@ -51,8 +54,10 @@ public class KeyPreviewView extends TextView {
     void finishFirstDraw(final boolean drawn) {
         if (mPreviewStart == 0) return;
         final long elapsed = System.nanoTime() - mPreviewStart;
+        final long inputMs = drawn && mInputTime >= 0 ? SystemClock.uptimeMillis() - mInputTime : -1;
+        mInputTime = -1;
         mPreviewStart = 0;
-        LabsPreview.INSTANCE.frame(mPreviewGeneration, drawn, elapsed);
+        LabsPreview.INSTANCE.frame(mPreviewGeneration, drawn, elapsed, inputMs);
     }
 
     @Override

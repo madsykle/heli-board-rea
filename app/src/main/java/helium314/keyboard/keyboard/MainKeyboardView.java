@@ -49,6 +49,7 @@ import helium314.keyboard.keyboard.internal.TimerHandler;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
 import helium314.keyboard.latin.BuildConfig;
 import helium314.keyboard.latin.LabsKeyBoost;
+import helium314.keyboard.latin.LabsPreview;
 import helium314.keyboard.latin.LabsRelease;
 import helium314.keyboard.latin.LabsSpaceTrackpad;
 import helium314.keyboard.latin.LabsTouchOffset;
@@ -118,6 +119,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     private final KeyPreviewDrawParams mKeyPreviewDrawParams;
     private final KeyPreviewChoreographer mKeyPreviewChoreographer;
     private boolean mFinalFingerUp;
+    private long mPreviewDownTime = -1;
 
     // More keys keyboard
     private final Paint mBackgroundDimAlphaPaint = new Paint(); // todo: not used at all
@@ -402,7 +404,8 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         locatePreviewPlacerView();
         getLocationInWindow(mOriginCoords);
         mKeyPreviewChoreographer.placeAndShowKeyPreview(key, getKeyboard().mIconsSet, getKeyDrawParams(),
-                KeyboardSwitcher.getInstance().getWrapperView().getWidth(), mOriginCoords, mDrawingPreviewPlacerView);
+                KeyboardSwitcher.getInstance().getWrapperView().getWidth(), mOriginCoords, mDrawingPreviewPlacerView,
+                mPreviewDownTime);
     }
 
     private void dismissKeyPreviewWithoutDelay(@NonNull final Key key) {
@@ -611,6 +614,22 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     @SuppressLint("ClickableViewAccessibility")
     @Override
     public boolean onTouchEvent(final MotionEvent event) {
+        if ("labs".equals(BuildConfig.BUILD_TYPE)
+                && (event.getActionMasked() == MotionEvent.ACTION_DOWN
+                    || event.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN)
+                && LabsPreview.INSTANCE.active()) {
+            // Only synchronous presses get a timestamp. Never attribute a slide or repeat to this down.
+            mPreviewDownTime = event.getEventTime();
+            try {
+                return handleKeyboardTouch(event);
+            } finally {
+                mPreviewDownTime = -1;
+            }
+        }
+        return handleKeyboardTouch(event);
+    }
+
+    private boolean handleKeyboardTouch(final MotionEvent event) {
         if (getKeyboard() == null) {
             return false;
         }

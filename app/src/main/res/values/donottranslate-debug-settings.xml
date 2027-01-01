@@ -100,6 +100,11 @@
     <string name="labs_preview_setup" translatable="false">%1$s · %2$d reused · %3$s ms setup</string>
     <string name="labs_preview_new" translatable="false">%1$d new · %2$s ms setup</string>
     <string name="labs_preview_draw" translatable="false">%1$s ms to first draw · %2$d drawn · %3$d dismissed before draw</string>
+    <string name="labs_input_draw" translatable="false">Tap to preview draw %1$s ms · ≤8 ms %2$d · 9–16 ms %3$d · ≥17 ms %4$d</string>
+    <string name="labs_input_unavailable" translatable="false">Tap to preview draw · No timed taps</string>
+    <string name="labs_frames_unavailable" translatable="false">Keyboard rendering · No frame data</string>
+    <string name="labs_frame_budget" translatable="false">%1$d keyboard frames at %2$s Hz\nRender time over one interval %3$s · over two %4$s</string>
+    <string name="labs_frame_reports" translatable="false">%1$d frame reports dropped</string>
     <string name="labs_preview_reset" translatable="false">Reset preview timings</string>
     <string name="labs_glide_title" translatable="false">Glide typing</string>
     <string name="labs_glide_missing" translatable="false">Glide library unavailable</string>

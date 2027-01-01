@@ -713,6 +713,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onDestroy() {
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsPreview.INSTANCE.hide(this, true);
         if (mCorrectionUndo != null) mCorrectionUndo.finish();
         mClipboardHistoryManager.onDestroy();
         mDictionaryFacilitator.closeDictionaries();

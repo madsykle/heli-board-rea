@@ -653,7 +653,9 @@ private fun PreviewResults(counts: PreviewCounts) {
         fun n(metric: PreviewMetric) = counts[single, metric]
         val reused = n(PreviewMetric.REUSED)
         val created = n(PreviewMetric.NEW)
-        if (reused + created == 0L) continue
+        val frames = n(PreviewMetric.WARM)
+        val dropped = n(PreviewMetric.REPORTS_LOST)
+        if (reused + created + frames + dropped == 0L) continue
         fun mean(total: Long, count: Long) = if (count == 0L) "—"
             else String.format(Locale.US, "%.2f", total / 1000.0 / count)
         val label = stringResource(if (single) R.string.labs_preview_once else R.string.labs_preview_twice)
@@ -664,6 +666,26 @@ private fun PreviewResults(counts: PreviewCounts) {
                 style = MaterialTheme.typography.bodySmall)
             Text(stringResource(R.string.labs_preview_draw, mean(n(PreviewMetric.DRAW_US), n(PreviewMetric.DRAWN)),
                 n(PreviewMetric.DRAWN), n(PreviewMetric.MISSED)), style = MaterialTheme.typography.bodySmall)
+            val fast = n(PreviewMetric.INPUT_FAST)
+            val mid = n(PreviewMetric.INPUT_MID)
+            val slow = n(PreviewMetric.INPUT_SLOW)
+            val taps = fast + mid + slow
+            Text(if (taps == 0L) stringResource(R.string.labs_input_unavailable)
+                else stringResource(R.string.labs_input_draw,
+                    String.format(Locale.US, "%.1f", n(PreviewMetric.INPUT_MS).toDouble() / taps),
+                    fast, mid, slow), style = MaterialTheme.typography.bodySmall)
+            if (frames == 0L) {
+                Text(stringResource(R.string.labs_frames_unavailable), style = MaterialTheme.typography.bodySmall)
+            } else {
+                val low = n(PreviewMetric.MIN_HZ)
+                val high = n(PreviewMetric.MAX_HZ)
+                val hz = if (low == high) "$low" else "$low–$high"
+                fun share(metric: PreviewMetric) = String.format(Locale.US, "%.1f%%", 100.0 * n(metric) / frames)
+                Text(stringResource(R.string.labs_frame_budget, frames, hz, share(PreviewMetric.OVER_ONE),
+                    share(PreviewMetric.OVER_TWO)), style = MaterialTheme.typography.bodySmall)
+            }
+            if (dropped > 0) Text(stringResource(R.string.labs_frame_reports, dropped),
+                style = MaterialTheme.typography.bodySmall)
         }
     }
 }

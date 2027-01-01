@@ -121,6 +121,66 @@ class LabsStripTest {
     }
 
     @Test
+    fun previewCountersKeepBothHistoricBlocksAndAppendNewPairs() {
+        val counts = PreviewCounts()
+        for (arm in listOf(false, true)) {
+            for (metric in PreviewMetric.entries) counts.add(arm, metric, if (arm) 2L else 1L)
+        }
+        assertContentEquals(LongArray(7) { 1L } + LongArray(7) { 2L }, counts.values.copyOf(14))
+        assertTrue(counts.values.drop(14).chunked(2).all { it == listOf(1L, 2L) })
+        assertEquals(7, PreviewMetric.INPUT_MS.ordinal)
+    }
+
+    @Test
+    fun inputTimerIgnoresUntimedAndDismissedPreviewsAndOldFields() {
+        val trial = PreviewTrial { true }
+        trial.start(false)
+        val token = trial.generation
+        for (ms in listOf(-1L, 0L, 8L, 9L, 16L, 17L)) trial.finishFrame(token, true, 40, ms)
+        trial.finishFrame(token, false, 40, 20)
+        trial.start(true)
+        trial.finishFrame(token, true, 40, 30)
+        fun n(metric: PreviewMetric) = trial.counts[true, metric]
+        assertEquals(6L, n(PreviewMetric.DRAWN))
+        assertEquals(1L, n(PreviewMetric.MISSED))
+        assertEquals(2L, n(PreviewMetric.INPUT_FAST))
+        assertEquals(2L, n(PreviewMetric.INPUT_MID))
+        assertEquals(1L, n(PreviewMetric.INPUT_SLOW))
+        assertEquals(50L, n(PreviewMetric.INPUT_MS))
+        assertEquals(0L, trial.counts[false, PreviewMetric.INPUT_MS])
+    }
+
+    @Test
+    fun warmFramesUseTheActiveRateAndSeparateDroppedReports() {
+        val trial = PreviewTrial { false }
+        trial.start(false)
+        val token = trial.generation
+        fun n(metric: PreviewMetric) = trial.counts[false, metric]
+        trial.windowFrame(token, 90_000_000, false, 60f, 2)
+        trial.windowFrame(token, -1, true, 60f, 0)
+        for (hz in listOf(0f, -1f, Float.NaN, Float.POSITIVE_INFINITY))
+            trial.windowFrame(token, 15_000_000, true, hz, 0)
+        assertEquals(0L, n(PreviewMetric.WARM))
+        assertEquals(2L, n(PreviewMetric.REPORTS_LOST))
+        trial.windowFrame(token, 15_000_000, true, 60f, 0)
+        trial.windowFrame(token, 15_000_000, true, 90f, 0)
+        trial.windowFrame(token, 23_000_000, true, 90f, 1)
+        trial.windowFrame(token, 10_000_000, true, 100f, 0)
+        trial.windowFrame(token, 20_000_000, true, 100f, 0)
+        trial.stop(true)
+        trial.windowFrame(token, 80_000_000, true, 120f, 5)
+        trial.start(false)
+        trial.windowFrame(token, 80_000_000, true, 120f, 5)
+        assertEquals(5L, n(PreviewMetric.WARM))
+        assertEquals(3L, n(PreviewMetric.OVER_ONE))
+        assertEquals(1L, n(PreviewMetric.OVER_TWO))
+        assertEquals(3L, n(PreviewMetric.REPORTS_LOST))
+        assertEquals(60L, n(PreviewMetric.MIN_HZ))
+        assertEquals(100L, n(PreviewMetric.MAX_HZ))
+        assertEquals(0L, trial.counts[true, PreviewMetric.WARM])
+    }
+
+    @Test
     fun previewTimingsSeparateFirstUseAndReuseAndRejectStaleDraws() {
         var tosses = 0
         val trial = PreviewTrial { ++tosses == 1 }
