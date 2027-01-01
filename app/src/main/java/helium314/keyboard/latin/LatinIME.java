@@ -872,6 +872,7 @@ public class LatinIME extends InputMethodService implements
             LabsToolbarMotion.INSTANCE.hide(this, !restarting || editorInfo == null);
             LabsDimGo.INSTANCE.hide(this, !restarting || editorInfo == null);
             LabsEmojiNavigation.INSTANCE.hide(this, !restarting || editorInfo == null);
+            LabsEmojiReveal.INSTANCE.hide(this, !restarting || editorInfo == null);
             LabsTrackpadFeedback.INSTANCE.hide(this, !restarting || editorInfo == null);
             LabsUrlStrip.INSTANCE.hide(this, !restarting || editorInfo == null);
             LabsRelease.INSTANCE.hide(this, !restarting || editorInfo == null);
@@ -949,6 +950,7 @@ public class LatinIME extends InputMethodService implements
             LabsToolbarMotion.INSTANCE.field(this, currentSettingsValues, editorInfo, restarting);
             LabsDimGo.INSTANCE.field(this, currentSettingsValues, editorInfo, restarting);
             LabsEmojiNavigation.INSTANCE.field(this, currentSettingsValues, editorInfo, restarting);
+            LabsEmojiReveal.INSTANCE.field(this, currentSettingsValues, editorInfo, restarting);
             LabsTrackpadFeedback.INSTANCE.field(this, currentSettingsValues, editorInfo, restarting);
             LabsUrlStrip.INSTANCE.field(this, currentSettingsValues, editorInfo, restarting);
             LabsRelease.INSTANCE.field(this, currentSettingsValues, editorInfo, restarting);
@@ -1105,6 +1107,7 @@ public class LatinIME extends InputMethodService implements
             LabsToolbarMotion.INSTANCE.hide(this, true);
             LabsDimGo.INSTANCE.hide(this, true);
             LabsEmojiNavigation.INSTANCE.hide(this, true);
+            LabsEmojiReveal.INSTANCE.hide(this, true);
             LabsTrackpadFeedback.INSTANCE.hide(this, true);
             LabsUrlStrip.INSTANCE.hide(this, true);
             LabsRelease.INSTANCE.hide(this, true);
@@ -1141,6 +1144,7 @@ public class LatinIME extends InputMethodService implements
             LabsToolbarMotion.INSTANCE.hide(this, finishingInput);
             LabsDimGo.INSTANCE.hide(this, finishingInput);
             LabsEmojiNavigation.INSTANCE.hide(this, finishingInput);
+            LabsEmojiReveal.INSTANCE.hide(this, finishingInput);
             LabsTrackpadFeedback.INSTANCE.hide(this, finishingInput);
             LabsUrlStrip.INSTANCE.hide(this, finishingInput);
             LabsRelease.INSTANCE.hide(this, finishingInput);
@@ -1918,7 +1922,10 @@ public class LatinIME extends InputMethodService implements
     }
 
     public void launchEmojiSearch() {
-        if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsEmojiNavigation.INSTANCE.search();
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) {
+            LabsEmojiNavigation.INSTANCE.search();
+            LabsEmojiReveal.INSTANCE.search();
+        }
         Log.d(EmojiSearchActivityKt.TAG, "before activity launch");
         startActivity(new Intent().setClass(this, EmojiSearchActivity.class)
                           .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_MULTIPLE_TASK));

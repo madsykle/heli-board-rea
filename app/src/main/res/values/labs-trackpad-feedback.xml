@@ -3,8 +3,10 @@
     <string name="labs_steady_title" translatable="false">Steadier trackpad</string>
     <string name="labs_steady_hint" translatable="false">Preserve cursor progress through tiny sideways movements while holding space. Keeps the same step sizes.</string>
     <string name="labs_cue_title" translatable="false">Trackpad activation cue</string>
-    <string name="labs_cue_hint" translatable="false">Use a short tick when the space trackpad opens. Requires vibration and Android 11 or later. Respects Do Not Disturb settings.</string>
+    <string name="labs_cue_hint" translatable="false">Use the system gesture-start vibration when the space trackpad opens. Requires vibration and Android 11 or later. Respects Do Not Disturb settings.</string>
     <string name="labs_trackpad_result" translatable="false">Off · %1$d/%2$d holds moved · %3$d reversed\nOn · %4$d/%5$d holds moved · %6$d reversed</string>
     <string name="labs_trackpad_reset" translatable="false">Reset trackpad counters</string>
     <string name="labs_trackpad_daily" translatable="false">%1$d/%2$d holds moved · %3$d reversed</string>
+    <string name="labs_trackpad_fade" translatable="false">Fade trackpad labels</string>
+    <string name="labs_trackpad_fade_hint" translatable="false">In Refined dark, fade the keys’ labels over 70 ms when the space trackpad opens. Release to bring them back immediately.</string>
 </resources>

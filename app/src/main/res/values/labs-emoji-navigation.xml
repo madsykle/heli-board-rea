@@ -7,4 +7,10 @@
     <string name="labs_navigation_changed" translatable="false">Bottom categories</string>
     <string name="labs_navigation_searches" translatable="false">%1$d opened search before a pick</string>
     <string name="labs_navigation_reset" translatable="false">Reset emoji navigation counters</string>
+    <string name="labs_emoji_reveal" translatable="false">Emoji grid reveal</string>
+    <string name="labs_emoji_reveal_hint" translatable="false">In Refined dark portrait mode, fade in the emoji grid over 100 ms. Search, categories and controls stay in place.</string>
+    <string name="labs_emoji_reveal_compare" translatable="false">Compare emoji grid reveal</string>
+    <string name="labs_emoji_reveal_compare_hint" translatable="false">Randomly choose instant or animated opening per field. Compare time to first pick and closes without a pick.</string>
+    <string name="labs_emoji_reveal_changed" translatable="false">Fade</string>
+    <string name="labs_emoji_reveal_reset" translatable="false">Reset emoji reveal counters</string>
 </resources>

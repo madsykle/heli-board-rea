@@ -195,8 +195,8 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         }
         KeyboardActionListener.CustomAction.TRACKPAD_ON -> {
             keyboardSwitcher.mainKeyboardView?.alpha = 1f
-            keyboardSwitcher.mainKeyboardView?.setKeyTopVisualsHidden(true)
             val cue = BuildConfig.BUILD_TYPE == "labs" && LabsTrackpadFeedback.begin()
+            keyboardSwitcher.mainKeyboardView?.setKeyTopVisualsHidden(true)
             performHapticFeedback(if (cue) HapticEvent.GESTURE_START else HapticEvent.GESTURE_MOVE)
             true
         }

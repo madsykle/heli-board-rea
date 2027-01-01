@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin
 
+import android.animation.ValueAnimator
+import android.content.Context
+import android.os.Build
+import helium314.keyboard.latin.settings.Settings
+
 internal fun supportsEmojiNavigation(count: Int, hasSearch: Boolean, hasSpace: Boolean,
                                      alphaRight: Int, deleteLeft: Int, minimumWidth: Int) =
     count == 4 && hasSearch && hasSpace && alphaRight > 0 &&
@@ -9,5 +14,14 @@ internal fun supportsEmojiNavigation(count: Int, hasSearch: Boolean, hasSpace: B
 object LabsEmojiNavigation : EmojiPanelExperiment(
     "labs_emoji_navigation", "labs_emoji_navigation_compare", "emoji_navigation_"
 ) {
+    fun search() = searchStarted()
+}
+
+object LabsEmojiReveal : EmojiPanelExperiment(
+    "labs_emoji_reveal", "labs_emoji_reveal_compare", "emoji_reveal_"
+) {
+    fun start(context: Context) = available(context) && Settings.getValues().mColors.refinedDark &&
+        Build.VERSION.SDK_INT >= 26 && ValueAnimator.areAnimatorsEnabled() && open(context)
+
     fun search() = searchStarted()
 }

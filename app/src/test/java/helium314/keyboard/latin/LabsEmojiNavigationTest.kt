@@ -45,6 +45,30 @@ class LabsEmojiNavigationTest {
     }
 
     @Test
+    fun revealCountsOneOpenAndOutcomeDespiteRepeatedSetupOrClose() {
+        var assignments = 0
+        val reveal = GridTrial { ++assignments == 1 }
+        reveal.field(true, false)
+        assertTrue(reveal.open(100))
+        assertTrue(reveal.open(300))
+        reveal.pick(650)
+        reveal.close()
+        reveal.close()
+        assertEquals(1L, reveal.totals.opened(GridArm.CHANGED))
+        assertEquals(1, reveal.totals.medianBin(GridArm.CHANGED))
+        assertEquals(0L, reveal.totals.closedEmpty(GridArm.CHANGED))
+        reveal.field(true, true)
+        assertTrue(reveal.open(700))
+        reveal.search()
+        reveal.field(true, false)
+        assertFalse(reveal.open(900))
+        reveal.close()
+        assertEquals(1L, reveal.totals.searches(GridArm.CHANGED))
+        assertEquals(1L, reveal.totals.closedEmpty(GridArm.ORIGINAL))
+        assertEquals(2, assignments)
+    }
+
+    @Test
     fun navigationAndGridAssignmentsStayIndependent() {
         val nav = GridTrial { false }
         val grid = GridTrial { true }

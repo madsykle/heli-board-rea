@@ -6,8 +6,11 @@
 
 package helium314.keyboard.keyboard;
 
+import android.animation.Animator;
 import android.animation.AnimatorInflater;
+import android.animation.AnimatorListenerAdapter;
 import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -49,6 +52,7 @@ import helium314.keyboard.latin.LabsKeyBoost;
 import helium314.keyboard.latin.LabsRelease;
 import helium314.keyboard.latin.LabsSpaceTrackpad;
 import helium314.keyboard.latin.LabsTouchOffset;
+import helium314.keyboard.latin.LabsTrackpadFeedback;
 import helium314.keyboard.latin.R;
 import helium314.keyboard.latin.RichInputMethodSubtype;
 import helium314.keyboard.latin.SuggestedWords;
@@ -82,6 +86,8 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     private Key mSpaceKey;
     /* Labs-only: hide key letters/icons while the space-bar trackpad is active. */
     private boolean mHideKeyTopVisuals = false;
+    private ValueAnimator mTrackpadFade;
+    private int mTrackpadAlpha;
     // Stuff to draw language name on spacebar.
     private final int mLanguageOnSpacebarFinalAlpha;
     private final ObjectAnimator mLanguageOnSpacebarFadeoutAnimator;
@@ -493,6 +499,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
 
     @Override
     protected void onDetachedFromWindow() {
+        if (mTrackpadFade != null) setKeyTopVisualsHidden(false);
         mKeyPreviewChoreographer.cancelRelease();
         super.onDetachedFromWindow();
         mDrawingPreviewPlacerView.removeAllViews();
@@ -656,11 +663,13 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     }
 
     public void closing() {
+        if (mTrackpadFade != null) setKeyTopVisualsHidden(false);
         cancelAllOngoingEvents();
         mPopupKeysKeyboardCache.clear();
     }
 
     public void onHideWindow() {
+        if (mTrackpadFade != null) setKeyTopVisualsHidden(false);
         mKeyPreviewChoreographer.cancelRelease();
         onDismissPopupKeysPanel();
         final MainKeyboardAccessibilityDelegate accessibilityDelegate = mAccessibilityDelegate;
@@ -745,20 +754,46 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         }
         if (hidden) mKeyPreviewChoreographer.cancelRelease();
         mHideKeyTopVisuals = hidden;
+        if (mTrackpadFade != null) {
+            mTrackpadFade.cancel();
+            mTrackpadFade = null;
+        }
+        if (hidden && "labs".equals(BuildConfig.BUILD_TYPE) && mColors.getRefinedDark()
+                && LabsTrackpadFeedback.INSTANCE.fade()) {
+            // Only glyphs fade. The cursor gesture is already live and key surfaces stay put.
+            mTrackpadAlpha = Constants.Color.ALPHA_OPAQUE;
+            mTrackpadFade = ValueAnimator.ofInt(mTrackpadAlpha, 0);
+            mTrackpadFade.setDuration(70L);
+            mTrackpadFade.addUpdateListener(animation -> {
+                if (animation != mTrackpadFade) return;
+                mTrackpadAlpha = (int) animation.getAnimatedValue();
+                invalidateAllKeys();
+            });
+            mTrackpadFade.addListener(new AnimatorListenerAdapter() {
+                @Override public void onAnimationEnd(Animator animation) {
+                    if (animation != mTrackpadFade) return;
+                    mTrackpadFade = null;
+                    invalidateAllKeys();
+                }
+            });
+            mTrackpadFade.start();
+        }
         invalidateAllKeys();
     }
 
     @Override
     protected void onDrawKeyTopVisuals(@NonNull final Key key, @NonNull final Canvas canvas,
             @NonNull final Paint paint, @NonNull final KeyDrawParams params) {
-        if (mHideKeyTopVisuals || (mColors.getRefinedDark()
+        if ((mHideKeyTopVisuals && mTrackpadFade == null) || (mColors.getRefinedDark()
                 && mKeyPreviewChoreographer.isShowingKeyPreview(key))) {
             return;
         }
         if (key.altCodeWhileTyping() && key.isEnabled()) {
             params.mAnimAlpha = Constants.Color.ALPHA_OPAQUE;
         }
+        if (mTrackpadFade != null) params.mAnimAlpha = mTrackpadAlpha;
         super.onDrawKeyTopVisuals(key, canvas, paint, params);
+        if (mHideKeyTopVisuals) return;
         final int code = key.getCode();
         if (code == Constants.CODE_SPACE) {
             // If input language are explicitly selected.

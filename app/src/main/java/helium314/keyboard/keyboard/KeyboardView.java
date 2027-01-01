@@ -421,7 +421,7 @@ public class KeyboardView extends View {
         if ("labs".equals(BuildConfig.BUILD_TYPE) && key.getCode() == Constants.CODE_ENTER
                 && this instanceof MainKeyboardView && key.hasActionKeyBackground() && key.isEnabled()
                 && keyboard != null && LabsDimGo.INSTANCE.dim(keyboard.mId)) {
-            params.mAnimAlpha = 166;
+            params.mAnimAlpha = Math.min(params.mAnimAlpha, 166);
         }
         final Drawable icon = (keyboard == null) ? null
                 : key.getIcon(keyboard.mIconsSet, params.mAnimAlpha);

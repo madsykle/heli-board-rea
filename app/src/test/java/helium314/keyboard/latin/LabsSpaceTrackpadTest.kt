@@ -54,6 +54,26 @@ class LabsSpaceTrackpadTest {
     }
 
     @Test
+    fun labelFadeFollowsTheHoldAndHasIndependentCounters() {
+        for (fade in listOf(false, true)) {
+            val trial = TrackpadTrial { fade }
+            val option = TrackpadOption.FADE
+            trial.field(option.bit, false)
+            assertFalse(trial.uses(option))
+            trial.begin()
+            assertEquals(fade, trial.uses(option))
+            assertFalse(trial.uses(TrackpadOption.CUE))
+            assertFalse(trial.uses(TrackpadOption.STEADY))
+            trial.step(1, 0)
+            trial.end()
+            assertFalse(trial.uses(option))
+            assertEquals(0L, trial.totals.take(12).sum())
+            val index = if (fade) 15 else 12
+            assertEquals(listOf(1L, 1L, 0L), trial.totals.slice(index..index + 2))
+        }
+    }
+
+    @Test
     fun spaceTimeoutUsesTrackpadOnlyForPopupFreeSpace() {
         assertEquals(350, LabsSpaceTrackpad.spaceTimeout(300, true, false))
         assertEquals(450, LabsSpaceTrackpad.spaceTimeout(300, true, true))

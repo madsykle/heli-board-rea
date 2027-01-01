@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.os.Build
 import android.view.inputmethod.EditorInfo
@@ -11,7 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.random.Random
 
 internal enum class TrackpadOption(val pref: String) {
-    STEADY("labs_trackpad_steady"), CUE("labs_trackpad_cue");
+    STEADY("labs_trackpad_steady"), CUE("labs_trackpad_cue"), FADE("labs_trackpad_fade");
     val bit get() = 1 shl ordinal
 }
 
@@ -101,6 +102,9 @@ object LabsTrackpadFeedback {
         if (prefs.getBoolean(TrackpadOption.STEADY.pref, false)) mask = TrackpadOption.STEADY.bit
         if (Build.VERSION.SDK_INT >= 30 && settings.mVibrateOn && prefs.getBoolean(TrackpadOption.CUE.pref, false))
             mask = mask or TrackpadOption.CUE.bit
+        if (settings.mColors.refinedDark && prefs.getBoolean(TrackpadOption.FADE.pref, false) &&
+            Build.VERSION.SDK_INT >= 26 && ValueAnimator.areAnimatorsEnabled())
+            mask = mask or TrackpadOption.FADE.bit
         if (mask == 0) return disable()
         load(context)
         trial.field(mask, restarting)
@@ -119,6 +123,7 @@ object LabsTrackpadFeedback {
         trial.begin()
         return trial.uses(TrackpadOption.CUE)
     }
+    fun fade() = active() && trial.uses(TrackpadOption.FADE)
     fun steady() = active() && trial.uses(TrackpadOption.STEADY)
     fun step(x: Int, y: Int) { if (active()) trial.step(x, y) }
     fun end() { if (showing) trial.end() }

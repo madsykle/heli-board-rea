@@ -44,6 +44,7 @@ import helium314.keyboard.latin.AudioAndHapticFeedbackManager;
 import helium314.keyboard.latin.BuildConfig;
 import helium314.keyboard.latin.LabsEmojiGrid;
 import helium314.keyboard.latin.LabsEmojiNavigation;
+import helium314.keyboard.latin.LabsEmojiReveal;
 import helium314.keyboard.latin.EmojiGridGeometry;
 import helium314.keyboard.latin.dictionary.Dictionary;
 import helium314.keyboard.latin.dictionary.DictionaryFactory;
@@ -216,6 +217,7 @@ public final class EmojiPalettesView extends LinearLayout
     private KeyboardActionListener mKeyboardActionListener = KeyboardActionListener.EMPTY_LISTENER;
     private final EmojiCategory mEmojiCategory;
     private ViewPager2 mPager;
+    private boolean mRevealingGrid;
 
     public EmojiPalettesView(final Context context, final AttributeSet attrs) {
         this(context, attrs, R.attr.emojiPalettesViewStyle);
@@ -330,6 +332,7 @@ public final class EmojiPalettesView extends LinearLayout
         if ("labs".equals(BuildConfig.BUILD_TYPE) && key.getCode() != KeyCode.UNSPECIFIED) {
             LabsEmojiGrid.INSTANCE.pick();
             LabsEmojiNavigation.INSTANCE.pick();
+            LabsEmojiReveal.INSTANCE.pick();
         }
         addRecentKey(key);
         final int code = key.getCode();
@@ -397,6 +400,29 @@ public final class EmojiPalettesView extends LinearLayout
         mEmojiCategory.reloadRecents(); // in case recents changed from outside emoji keyboards
         setupSidePadding();
         initDictionaryFacilitator();
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) {
+            endGridReveal();
+            if (LabsEmojiReveal.INSTANCE.start(getContext())) {
+                mRevealingGrid = true;
+                mPager.setAlpha(0.78f);
+                mPager.animate().alpha(1f).setDuration(100L)
+                        .withEndAction(() -> mRevealingGrid = false).start();
+            }
+        }
+    }
+
+    private void endGridReveal() {
+        if (!mRevealingGrid) return;
+        mRevealingGrid = false;
+        mPager.animate().cancel();
+        mPager.setAlpha(1f);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        endGridReveal();
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsEmojiReveal.INSTANCE.close();
+        super.onDetachedFromWindow();
     }
 
     private void addRecentKey(Key key) {
@@ -461,6 +487,8 @@ public final class EmojiPalettesView extends LinearLayout
         if ("labs".equals(BuildConfig.BUILD_TYPE) && visibility != VISIBLE) {
             LabsEmojiGrid.INSTANCE.close();
             LabsEmojiNavigation.INSTANCE.close();
+            endGridReveal();
+            LabsEmojiReveal.INSTANCE.close();
         }
     }
 
@@ -468,6 +496,8 @@ public final class EmojiPalettesView extends LinearLayout
         if ("labs".equals(BuildConfig.BUILD_TYPE)) {
             LabsEmojiGrid.INSTANCE.close();
             LabsEmojiNavigation.INSTANCE.close();
+            endGridReveal();
+            LabsEmojiReveal.INSTANCE.close();
         }
         if (!initialized) return;
         getRecentsKeyboard().flushPendingRecentKeys();

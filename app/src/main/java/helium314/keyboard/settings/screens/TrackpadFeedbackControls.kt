@@ -24,10 +24,13 @@ internal fun TrackpadFeedbackControls(compare: Boolean) {
     val totals by LabsTrackpadFeedback.results.collectAsState()
     LaunchedEffect(context) { LabsTrackpadFeedback.load(context) }
     for (option in TrackpadOption.entries) {
-        val steady = option == TrackpadOption.STEADY
+        val (title, hint) = when (option) {
+            TrackpadOption.STEADY -> R.string.labs_steady_title to R.string.labs_steady_hint
+            TrackpadOption.CUE -> R.string.labs_cue_title to R.string.labs_cue_hint
+            TrackpadOption.FADE -> R.string.labs_trackpad_fade to R.string.labs_trackpad_fade_hint
+        }
         SwitchPreference(
-            name = stringResource(if (steady) R.string.labs_steady_title else R.string.labs_cue_title),
-            description = stringResource(if (steady) R.string.labs_steady_hint else R.string.labs_cue_hint),
+            name = stringResource(title), description = stringResource(hint),
             key = option.pref, default = false, onCheckedChange = { LabsTrackpadFeedback.disable() })
         val base = option.ordinal * 6
         if (totals[base] + totals[base + 3] > 0L) {
