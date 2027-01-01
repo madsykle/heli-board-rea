@@ -31,6 +31,7 @@ import android.view.View
 import android.view.View.OnLongClickListener
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityEvent
+import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -51,6 +52,8 @@ import helium314.keyboard.latin.glideSlots
 import helium314.keyboard.latin.LabsStrip
 import helium314.keyboard.latin.LabsToolbarMotion
 import helium314.keyboard.latin.LabsUndoStats
+import helium314.keyboard.latin.autofillFit
+import helium314.keyboard.latin.currentStripAction
 import helium314.keyboard.latin.drawCorrectionPill
 import helium314.keyboard.latin.LabsSuggestionOrder
 import helium314.keyboard.latin.StripFeature
@@ -331,7 +334,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     fun setToolbarVisibility(toolbarVisible: Boolean) {
-        if (toolbarToken != 0L && toolbarVisible != toolbarContainer.isVisible) {
+        if ((toolbarToken != 0L || (trailingTools && isExternalSuggestionVisible &&
+                !Settings.getValues().mIncognitoModeEnabled)) &&
+            toolbarVisible != toolbarContainer.isVisible) {
             endToolbarMotion()
             withoutStripTransition { applyToolbarVisibility(toolbarVisible) }
             return
@@ -649,7 +654,38 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         clear()
         isExternalSuggestionVisible = true
 
-        if (addCloseButton) {
+        val settings = Settings.getValues()
+        val refined = BuildConfig.BUILD_TYPE == "labs" && trailingTools &&
+            settings.mColors.refinedDark && !settings.mIncognitoModeEnabled &&
+            settings.mInputAttributes.mDarkStyleAllowed
+        if (refined && view != null) {
+            // Give the content only the space left after the real close key is measured.
+            // Wrapping the clipboard card keeps short clips centred and bounds long clips.
+            val frame = FrameLayout(context)
+            val width = if (addCloseButton) LayoutParams.MATCH_PARENT else LayoutParams.WRAP_CONTENT
+            frame.addView(view, FrameLayout.LayoutParams(width, LayoutParams.MATCH_PARENT, Gravity.CENTER))
+            suggestionsStrip.addView(frame, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+            if (addCloseButton) {
+                val close = createToolbarKey(context, ToolbarKey.CLOSE_HISTORY)
+                close.layoutParams = LinearLayout.LayoutParams(toolbarKeyLayoutParams.width, LayoutParams.MATCH_PARENT)
+                setupKey(close, settings.mColors)
+                (close.layoutParams as LinearLayout.LayoutParams).weight = 0f
+                close.setOnLongClickListener(null)
+                close.isLongClickable = false
+                close.setOnClickListener {
+                    if (currentStripAction(it.parent === suggestionsStrip && isExternalSuggestionVisible,
+                            it.isShown, it.isAttachedToWindow)) listener.removeExternalSuggestions()
+                }
+                suggestionsStrip.addView(close)
+                suggestionsStrip.doOnNextLayout {
+                    if (close.isShown && close.parent === suggestionsStrip &&
+                        !Settings.getValues().mIncognitoModeEnabled) {
+                        LabsDarkStyle.lastAutofillFit = autofillFit(it.width, frame.width,
+                            close.width, 30.dpToPx(resources))
+                    }
+                }
+            }
+        } else if (addCloseButton) {
             val wrapper = LinearLayout(context)
             suggestionsStrip.doOnNextLayout {
                 wrapper.layoutParams = LinearLayout.LayoutParams(suggestionsStrip.width - 30.dpToPx(resources), LayoutParams.MATCH_PARENT)
@@ -789,7 +825,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             }
             if (trialGeneration >= 0) {
                 if (trialGeneration != LabsStrip.generation || !LabsStrip.isActive() ||
-                    view.parent !== suggestionsStrip || !measured) return
+                    !measured || !currentStripAction(view.parent === suggestionsStrip,
+                        view.isShown, view.isAttachedToWindow)) return
                 val literal = if (suggestedWords.mWillAutoCorrect) {
                     tag == 0 || (tag == 2 && suggestedWords.getWord(tag)
                         .equals(suggestedWords.getWord(0), ignoreCase = true))
@@ -838,7 +875,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     @SuppressLint("ClickableViewAccessibility") // no need for View#performClick, we only return false mostly anyway
     private fun onLongClickSuggestion(wordView: TextView): Boolean {
         if (trialGeneration >= 0 && (trialGeneration != LabsStrip.generation ||
-                !LabsStrip.isActive() || !measured || wordView.tag !is Int)) return true
+                !LabsStrip.isActive() || !measured || wordView.tag !is Int ||
+                !currentStripAction(wordView.parent === suggestionsStrip, wordView.isShown,
+                    wordView.isAttachedToWindow))) return true
         var showIcon = true
         if (wordView.tag is Int) {
             val index = wordView.tag as Int

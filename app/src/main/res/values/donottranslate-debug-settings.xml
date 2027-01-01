@@ -173,4 +173,5 @@
     <string name="labs_touch_delta" translatable="false">Quick deletes %1$s per 1,000 taps\nReverts %2$s percentage points</string>
     <string name="labs_touch_row_means" translatable="false">Mean dy · control → corrected</string>
     <string name="labs_touch_row_change" translatable="false">%1$s → %2$s px</string>
+    <string name="labs_autofill_width" translatable="false">Last autofill row · excess width with old spacing %1$d px · measured %2$d px</string>
 </resources>

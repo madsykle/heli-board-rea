@@ -11,6 +11,20 @@ internal enum class StripFeature(val key: String) {
     val bit get() = 1 shl ordinal
 }
 
+/** A queued action must still belong to the visible card or candidate that received it. */
+internal fun currentStripAction(current: Boolean, shown: Boolean, attached: Boolean) =
+    current && shown && attached
+
+/** Compare the original fixed reservation with the measured content and close control. */
+internal data class AutofillFit(val originalExcess: Int, val measuredExcess: Int)
+
+internal fun autofillFit(strip: Int, content: Int, close: Int, originalReservation: Int): AutofillFit? {
+    if (strip <= 0 || content < 0 || close <= 0 || originalReservation <= 0) return null
+    val original = (strip - originalReservation).coerceAtLeast(0)
+    return AutofillFit((original + close - strip).coerceAtLeast(0),
+        (content + close - strip).coerceAtLeast(0))
+}
+
 /** Null preserves the parent's visibility verbatim, including the inline-suggestion workaround.
  * On return from a utility panel the refined strip must have exactly one active row. */
 internal fun toolbarOnStripReturn(parentVisible: Boolean, refinedMode: ToolbarMode?): Boolean? =

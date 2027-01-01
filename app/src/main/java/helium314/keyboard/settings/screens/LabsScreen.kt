@@ -329,6 +329,12 @@ fun LabsScreen(
                         style = MaterialTheme.typography.bodySmall)
                 }
             }
+            if (BuildConfig.BUILD_TYPE == "labs" && darkStyle) LabsDarkStyle.lastAutofillFit?.let { fit ->
+                item {
+                    Text(stringResource(R.string.labs_autofill_width, fit.originalExcess, fit.measuredExcess),
+                        Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
             item { CounterPreference(R.string.labs_counter_total_taps, stats.totalTaps) }
             item { CounterPreference(R.string.labs_counter_target_present, stats.tapsWithTarget) }
             item { CounterPreference(R.string.labs_counter_boosted_taps, stats.boostedTaps) }

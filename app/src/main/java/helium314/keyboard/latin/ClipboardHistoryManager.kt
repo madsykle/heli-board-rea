@@ -33,6 +33,7 @@ import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.InputTypeUtils
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.ToolbarKey
+import helium314.keyboard.latin.utils.dpToPx
 import helium314.keyboard.latin.utils.prefs
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.delay
@@ -200,8 +201,18 @@ class ClipboardHistoryManager(
         // create the view
         val binding = ClipboardSuggestionBinding.inflate(LayoutInflater.from(latinIME), parent, false)
         val textView = binding.clipboardSuggestionText
-        val clipIcon = KeyboardIconsSet.instance.getIconDrawable(ToolbarKey.PASTE.name.lowercase())
-        clipIcon?.setBounds(0, 0, textView.lineHeight, textView.lineHeight) // scale the icon to the text
+        val settings = latinIME.mSettings.current
+        val refined = BuildConfig.BUILD_TYPE == "labs" && settings.mColors.refinedDark &&
+            !settings.mIncognitoModeEnabled && editorInfo != null &&
+            LabsDarkStyle.allowsField(editorInfo.inputType, editorInfo.imeOptions)
+        fun icon(key: ToolbarKey) = if (refined) KeyboardIconsSet.instance.getNewDrawable(key.name, latinIME)
+            else KeyboardIconsSet.instance.getIconDrawable(key.name.lowercase())
+        fun currentCard() = !refined || (currentStripAction(clipboardSuggestionView === binding.root,
+            binding.root.isShown, binding.root.isAttachedToWindow) && !Settings.getValues().mIncognitoModeEnabled)
+        val clipIcon = icon(ToolbarKey.PASTE)
+        val iconSize = if (refined) minOf(textView.lineHeight, 20.dpToPx(textView.resources))
+            else textView.lineHeight
+        clipIcon?.setBounds(0, 0, iconSize, iconSize)
         textView.setCompoundDrawablesRelative(clipIcon, null, null, null)
         val inputType = editorInfo?.inputType ?: InputType.TYPE_NULL
         if (hasText) {
@@ -212,6 +223,7 @@ class ClipboardHistoryManager(
             textView.text = (if (isClipSensitive(inputType)) "*".repeat(shortenedContent.length) else shortenedContent)
         }
         val onClickListener = View.OnClickListener {
+            if (!currentCard()) return@OnClickListener
             dontShowCurrentSuggestion = true
             if (hasText) latinIME.onTextInput(content.toString())
             else latinIME.onEvent(Event.createSoftwareKeypressEvent(KeyCode.CLIPBOARD_PASTE, 0,
@@ -235,10 +247,10 @@ class ClipboardHistoryManager(
         }
 
         val closeButton = binding.clipboardSuggestionClose
-        closeButton.setImageDrawable(KeyboardIconsSet.instance.getIconDrawable(ToolbarKey.CLOSE_HISTORY.name.lowercase()))
-        closeButton.layoutParams.width = textView.lineHeight // scale the icon to the text
+        closeButton.setImageDrawable(icon(ToolbarKey.CLOSE_HISTORY))
+        closeButton.layoutParams.width = textView.lineHeight
         closeButton.layoutParams.height = textView.lineHeight
-        closeButton.setOnClickListener { removeClipboardSuggestion() }
+        closeButton.setOnClickListener { if (currentCard()) removeClipboardSuggestion() }
 
         val colors = latinIME.mSettings.current.mColors
         textView.setTextColor(colors.get(ColorType.KEY_TEXT))

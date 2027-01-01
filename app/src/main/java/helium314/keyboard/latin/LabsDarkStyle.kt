@@ -19,6 +19,9 @@ object LabsDarkStyle {
             (after * base).roundToInt() - gap, (panel * 249f / 1080f).roundToInt())
     }
 
+    // Most recent visible inline autofill row, in pixels. No content or view references.
+    internal var lastAutofillFit: AutofillFit? = null
+
     const val PANEL = 0xEB19191B.toInt()
     const val KEY = 0xB84C4C4E.toInt()
     const val POPUP = 0xFF626265.toInt()

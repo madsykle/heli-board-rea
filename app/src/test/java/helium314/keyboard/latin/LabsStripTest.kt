@@ -341,6 +341,28 @@ class LabsStripTest {
         stripSlots(candidates.size, correcting, roles, extras, { candidates[it] }) { candidates[it] == "🙂" }
 
     @Test
+    fun externalActionsRequireTheCurrentVisibleAttachedRow() {
+        for (current in listOf(false, true)) for (shown in listOf(false, true))
+            for (attached in listOf(false, true)) {
+                assertEquals(current && shown && attached, currentStripAction(current, shown, attached))
+            }
+    }
+
+    @Test
+    fun autofillUsesTheRealCloseWidthAfterPinnedToolsAndResizing() {
+        // 480 dpi portrait, landscape and larger layouts. These are remaining strip widths.
+        for (close in listOf(108, 144, 162)) {
+            for (strip in listOf(945, 513, 192, close)) {
+                assertEquals(AutofillFit(close - 90, 0), autofillFit(strip, strip - close, close, 90))
+            }
+        }
+        assertEquals(AutofillFit(18, 7), autofillFit(320, 219, 108, 90))
+        assertEquals(AutofillFit(48, 48), autofillFit(60, 0, 108, 90))
+        assertEquals(null, autofillFit(0, 0, 108, 90))
+        assertEquals(null, autofillFit(500, 500, 0, 90))
+    }
+
+    @Test
     fun returningFromClipboardRestoresOneRowEvenOnRepeatedVisits() {
         for (mode in listOf(ToolbarMode.EXPANDABLE, ToolbarMode.SUGGESTION_STRIP, ToolbarMode.TOOLBAR_KEYS)) {
             repeat(3) {
