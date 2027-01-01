@@ -40,6 +40,7 @@ import helium314.keyboard.latin.LabsAutoCorrectCounters
 import helium314.keyboard.latin.LabsDimGo
 import helium314.keyboard.latin.LabsPreview
 import helium314.keyboard.latin.LabsRelease
+import helium314.keyboard.latin.rateChange
 import helium314.keyboard.latin.LabsToolbarMotion
 import helium314.keyboard.latin.LabsTrackpadFeedback
 import helium314.keyboard.latin.RefinementMode
@@ -438,6 +439,7 @@ fun LabsScreen(
                     onChanged = { LabsSuggestionOrder.onModeChanged(ctx, it) }
                 )
             }
+            item { OrderComparison(orderStats) }
             item {
                 OrderStatsGroup(
                     title = R.string.labs_order_off_prefix1,
@@ -495,6 +497,7 @@ fun LabsScreen(
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
             }
+            item { TouchSummary(trial, touchRows) }
             item { TouchComparison(stringResource(R.string.labs_touch_total), trial) }
             for (row in 0..2) {
                 for (column in 0..2) {
@@ -591,6 +594,34 @@ private fun ShadowStatsGroup(
     }
 }
 
+private fun signedChange(value: Double?): String = when {
+    value == null -> "—"
+    value == 0.0 -> "0.0"
+    kotlin.math.abs(value) < 0.05 -> if (value > 0) "↑ <0.1" else "↓ <0.1"
+    else -> String.format(Locale.US, "%+.1f", value)
+}
+
+@Composable
+private fun OrderComparison(stats: LabsSuggestionOrder.Stats) {
+    val counts = stats.randomized
+    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(stringResource(R.string.labs_order_comparison), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.labs_order_comparison_hint), style = MaterialTheme.typography.bodySmall)
+        for (prefix in 1..2) {
+            val off = if (prefix == 1) OrderMetric.OFF_P1_WORDS.ordinal else OrderMetric.OFF_P2_WORDS.ordinal
+            val on = if (prefix == 1) OrderMetric.ON_P1_WORDS.ordinal else OrderMetric.ON_P2_WORDS.ordinal
+            fun delta(offset: Int) = signedChange(rateChange(
+                counts[off + offset].toLong(), counts[off].toLong(),
+                counts[on + offset].toLong(), counts[on].toLong(), 100.0))
+            Text(stringResource(if (prefix == 1) R.string.labs_order_one else R.string.labs_order_two,
+                counts[off], counts[on]), style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.labs_order_delta, delta(1), delta(2)),
+                style = MaterialTheme.typography.bodyMedium)
+        }
+        Text(stringResource(R.string.labs_order_history), style = MaterialTheme.typography.bodySmall)
+    }
+}
+
 @Composable
 private fun OrderStatsGroup(
     @StringRes title: Int,
@@ -598,11 +629,14 @@ private fun OrderStatsGroup(
     firstHits: Int,
     anyHits: Int,
 ) {
-    Column {
-        PreferenceCategory(stringResource(title))
-        CounterPreference(R.string.labs_order_words, words)
-        HitPreference(R.string.labs_order_first_hits, firstHits, words)
-        HitPreference(R.string.labs_order_any_hits, anyHits, words)
+    Column(Modifier.padding(horizontal = 12.dp, vertical = 5.dp)) {
+        Text(stringResource(title), style = MaterialTheme.typography.labelLarge)
+        if (words == 0) {
+            Text(stringResource(R.string.labs_order_empty), style = MaterialTheme.typography.bodySmall)
+        } else {
+            Text(stringResource(R.string.labs_order_hits, hitText(firstHits, words), hitText(anyHits, words)),
+                style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
 
@@ -714,6 +748,31 @@ private fun StripComparison(feature: StripFeature, counts: StripCounts) {
                         }
                     }, style = MaterialTheme.typography.bodySmall)
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TouchSummary(results: TouchResults, rows: IntArray) {
+    val control = results.metrics(TouchArm.CONTROL)
+    val corrected = results.metrics(TouchArm.CORRECTED)
+    val deletes = rateChange(control.deletes, control.taps, corrected.deletes, corrected.taps, 1000.0)
+    val reverts = rateChange(control.reverts, control.corrections, corrected.reverts, corrected.corrections, 100.0)
+    fun dy(arm: TouchArm, row: Int): String {
+        val m = results.row(arm, row)
+        return if (m.taps == 0L) "—" else String.format(Locale.US, "%+.1f", m.sumDy.toDouble() / m.taps)
+    }
+    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.labs_touch_change), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.labs_touch_delta, signedChange(deletes), signedChange(reverts)),
+            style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.labs_touch_row_means), style = MaterialTheme.typography.labelLarge)
+        for (row in rows.indices) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(stringResource(rows[row]), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.labs_touch_row_change, dy(TouchArm.CONTROL, row),
+                    dy(TouchArm.CORRECTED, row)), style = MaterialTheme.typography.bodySmall)
             }
         }
     }

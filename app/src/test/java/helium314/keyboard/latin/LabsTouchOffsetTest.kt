@@ -11,6 +11,29 @@ import kotlin.test.assertTrue
 
 class LabsTouchOffsetTest {
     @Test
+    fun rateChangesNormalizeUnequalArmsAndKeepMissingDataDistinctFromZero() {
+        assertNull(rateChange(0, 0, 2, 15, 100.0))
+        assertNull(rateChange(2, 15, 0, 0, 1000.0))
+        assertEquals(0.0, rateChange(1, 10, 10, 100, 100.0))
+        assertEquals(-5.0, rateChange(3, 100, 5, 200, 1000.0)!!, 0.0001)
+        assertEquals(11.8, rateChange(14, 100, 258, 1000, 100.0)!!, 0.0001)
+    }
+
+    @Test
+    fun rowAveragesPoolTapsAcrossColumnsWithoutMixingRowsOrArms() {
+        val trial = TouchTrial { true }
+        trial.start(true, true)
+        trial.tap(0, -15, 1)
+        repeat(3) { trial.tap(2, 5, 2) }
+        trial.delete(10)
+        trial.tap(3, 9, 20)
+        val results = TouchResults(trial.counts)
+        assertEquals(TouchMetrics(4, 0, 1, 0, 0), results.row(TouchArm.CORRECTED, 0))
+        assertEquals(9L, results.row(TouchArm.CORRECTED, 1).sumDy)
+        assertEquals(0L, results.row(TouchArm.CONTROL, 0).taps)
+    }
+
+    @Test
     fun horizontalThirdSplitsTheKeyboard() {
         assertEquals(0, touchHorizontalThird(0, 300))
         assertEquals(0, touchHorizontalThird(99, 300))

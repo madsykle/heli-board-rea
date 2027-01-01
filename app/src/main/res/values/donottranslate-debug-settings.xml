@@ -62,13 +62,12 @@
     <string name="labs_model_suggestion_order_off" translatable="false">Off</string>
     <string name="labs_model_suggestion_order_on" translatable="false">On</string>
     <string name="labs_model_suggestion_order_ab" translatable="false">A-B test</string>
-    <string name="labs_order_off_prefix1" translatable="false">Off arm, prefix 1</string>
-    <string name="labs_order_off_prefix2" translatable="false">Off arm, prefix 2</string>
-    <string name="labs_order_on_prefix1" translatable="false">On arm, prefix 1</string>
-    <string name="labs_order_on_prefix2" translatable="false">On arm, prefix 2</string>
-    <string name="labs_order_words" translatable="false">Words evaluated</string>
-    <string name="labs_order_first_hits" translatable="false">Final word in first real slot</string>
-    <string name="labs_order_any_hits" translatable="false">Final word in any visible slot</string>
+    <string name="labs_order_off_prefix1" translatable="false">Off · 1 letter</string>
+    <string name="labs_order_off_prefix2" translatable="false">Off · 2 letters</string>
+    <string name="labs_order_on_prefix1" translatable="false">On · 1 letter</string>
+    <string name="labs_order_on_prefix2" translatable="false">On · 2 letters</string>
+    <string name="labs_order_empty" translatable="false">No words evaluated yet</string>
+    <string name="labs_order_hits" translatable="false">First slot · %1$s\nAnywhere · %2$s</string>
     <string name="labs_order_reset" translatable="false">Reset model order counters</string>
 
     <string name="labs_dark_style" translatable="false">Refined dark keyboard</string>
@@ -130,7 +129,7 @@
     <string name="labs_touch_correction" translatable="false">Touch offset correction</string>
     <string name="labs_touch_correction_summary" translatable="false">Randomly adjust letter taps upwards in half of eligible fields. Each field keeps its assignment.</string>
     <string name="labs_touch_trial" translatable="false">Touch correction A/B</string>
-    <string name="labs_touch_trial_hint" translatable="false">Compare deletes within 1.5 s per 1,000 taps and mean dy after adjustment. Lower deletes and dy close to zero are better. Reverts within 3 s are grouped by the last measured letter of the corrected word.</string>
+    <string name="labs_touch_trial_hint" translatable="false">Compare deletes within 1.5 s per 1,000 taps and mean dy after adjustment. Lower deletes and dy close to zero are better. Reverts within 3 s are grouped by the last measured letter. A dash means there are no samples.</string>
     <string name="labs_touch_total" translatable="false">All letter taps</string>
     <string name="labs_touch_control" translatable="false">Control</string>
     <string name="labs_touch_corrected" translatable="false">Corrected</string>
@@ -164,4 +163,14 @@
     <string name="labs_return_widths" translatable="false">Last Return width estimate · %1$d → %2$d px · reference %3$d px</string>
     <string name="labs_strip_reveal" translatable="false">Suggestion reveal</string>
     <string name="labs_strip_reveal_hint" translatable="false">In Refined dark, ease the first suggestions into view over 80 ms. You can tap them straight away.</string>
+    <string name="labs_order_comparison" translatable="false">Model order · A/B only</string>
+    <string name="labs_order_comparison_hint" translatable="false">On minus Off in percentage points. Higher is better. Counts words in new randomised fields only. A dash means one side has no samples.</string>
+    <string name="labs_order_one" translatable="false">After 1 letter · %1$d off / %2$d on</string>
+    <string name="labs_order_two" translatable="false">After 2 letters · %1$d off / %2$d on</string>
+    <string name="labs_order_delta" translatable="false">First slot %1$s · Anywhere %2$s</string>
+    <string name="labs_order_history" translatable="false">The all-time totals below include daily use and earlier comparisons.</string>
+    <string name="labs_touch_change" translatable="false">Corrected minus control · lower is better</string>
+    <string name="labs_touch_delta" translatable="false">Quick deletes %1$s per 1,000 taps\nReverts %2$s percentage points</string>
+    <string name="labs_touch_row_means" translatable="false">Mean dy · control → corrected</string>
+    <string name="labs_touch_row_change" translatable="false">%1$s → %2$s px</string>
 </resources>

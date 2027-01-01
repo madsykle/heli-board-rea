@@ -46,8 +46,13 @@ private fun base(arm: TouchArm, bucket: Int) = 2 + (arm.ordinal * TOUCH_BUCKET_C
 internal class TouchResults(private val counts: LongArray) {
     fun fields(arm: TouchArm) = counts[arm.ordinal]
 
-    fun metrics(arm: TouchArm, bucket: Int? = null): TouchMetrics {
-        val indices = if (bucket == null) 0 until TOUCH_BUCKET_COUNT else bucket..bucket
+    fun metrics(arm: TouchArm, bucket: Int? = null) =
+        aggregate(arm, if (bucket == null) 0 until TOUCH_BUCKET_COUNT else bucket..bucket)
+
+    // Pool the three columns before dividing, so sparse keys cannot outweigh a busy column.
+    fun row(arm: TouchArm, row: Int) = aggregate(arm, row * 3 until row * 3 + 3)
+
+    private fun aggregate(arm: TouchArm, indices: IntRange): TouchMetrics {
         fun sum(column: Int) = indices.sumOf { counts[base(arm, it) + column] }
         return TouchMetrics(sum(0), sum(1), sum(2), sum(3), sum(4))
     }

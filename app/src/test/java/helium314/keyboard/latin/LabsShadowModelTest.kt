@@ -8,6 +8,22 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class LabsShadowModelTest {
+    @Test
+    fun dailyOrderCountsStayOutOfRandomizedComparisons() {
+        val old = LabsSuggestionOrder.Stats(List(12) { 7 })
+        val daily = old.record(1, on = true, compare = false, first = true, any = true)
+        assertEquals(0, daily.randomized.sum())
+        assertEquals(8, daily[LabsSuggestionOrder.Metric.ON_P1_FIRST])
+        val ab = daily.record(2, on = true, compare = true, first = false, any = true)
+            .record(2, on = false, compare = true, first = false, any = false)
+            .record(1, on = false, compare = true, first = true, any = true)
+        assertEquals(listOf(1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 1), ab.randomized)
+        assertEquals(8, ab[LabsSuggestionOrder.Metric.ON_P2_ANY])
+        assertEquals(7, ab[LabsSuggestionOrder.Metric.ON_P2_FIRST])
+        assertEquals(0, old.randomized.sum())
+        assertEquals(0, LabsSuggestionOrder.Stats().randomized.sum())
+    }
+
     private val sample = """
         v1
         #U

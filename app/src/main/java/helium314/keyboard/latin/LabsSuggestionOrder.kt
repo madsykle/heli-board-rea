@@ -63,10 +63,27 @@ object LabsSuggestionOrder {
         ON_P2_ANY,
     }
 
-    data class Stats internal constructor(internal val values: List<Int>) {
-        constructor() : this(List(Metric.values().size) { 0 })
+    /** Keep historical totals intact. Only new randomised fields enter the paired readout. */
+    data class Stats internal constructor(
+        internal val values: List<Int>,
+        internal val randomized: List<Int> = List(Metric.entries.size) { 0 },
+    ) {
+        constructor() : this(List(Metric.entries.size) { 0 })
 
         operator fun get(metric: Metric): Int = values[metric.ordinal]
+
+        internal fun record(prefix: Int, on: Boolean, compare: Boolean, first: Boolean, any: Boolean): Stats {
+            val base = when {
+                on -> if (prefix == 1) Metric.ON_P1_WORDS else Metric.ON_P2_WORDS
+                else -> if (prefix == 1) Metric.OFF_P1_WORDS else Metric.OFF_P2_WORDS
+            }.ordinal
+            fun increment(source: List<Int>) = source.toMutableList().apply {
+                this[base]++
+                if (first) this[base + 1]++
+                if (any) this[base + 2]++
+            }
+            return Stats(increment(values), if (compare) increment(randomized) else randomized)
+        }
     }
 
     private val PREF_KEYS = arrayOf(
@@ -122,7 +139,10 @@ object LabsSuggestionOrder {
         synchronized(this) {
             if (loaded) return
             val preferences = app.prefs()
-            _stats.value = Stats(PREF_KEYS.map { preferences.getInt(it, 0) })
+            _stats.value = Stats(
+                PREF_KEYS.map { preferences.getInt(it, 0) },
+                PREF_KEYS.map { preferences.getInt("${it}_ab", 0) },
+            )
             mode = normalizeMode(preferences.getString(PREF_KEY, MODE_AB))
             dirty = false
             loaded = true
@@ -442,17 +462,9 @@ object LabsSuggestionOrder {
         committedWord: String,
     ) {
         if (!seen) return
-        val base = if (fieldArmOn) {
-            if (prefixLength == 1) Metric.ON_P1_WORDS.ordinal else Metric.ON_P2_WORDS.ordinal
-        } else {
-            if (prefixLength == 1) Metric.OFF_P1_WORDS.ordinal else Metric.OFF_P2_WORDS.ordinal
-        }
         synchronized(this) {
-            val values = _stats.value.values.toMutableList()
-            values[base]++
-            if (first == committedWord) values[base + 1]++
-            if (visible.contains(committedWord)) values[base + 2]++
-            _stats.value = Stats(values)
+            _stats.value = _stats.value.record(prefixLength, fieldArmOn, lastModeForField == MODE_AB,
+                first == committedWord, visible.contains(committedWord))
             dirty = true
         }
     }
@@ -583,6 +595,7 @@ object LabsSuggestionOrder {
         preferences.edit {
             for (index in PREF_KEYS.indices) {
                 putInt(PREF_KEYS[index], stats.values[index])
+                putInt("${PREF_KEYS[index]}_ab", stats.randomized[index])
             }
         }
     }
