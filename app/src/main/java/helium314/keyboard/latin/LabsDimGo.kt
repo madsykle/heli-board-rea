@@ -4,7 +4,6 @@ package helium314.keyboard.latin
 import android.content.Context
 import android.os.SystemClock
 import android.view.inputmethod.EditorInfo
-import androidx.core.content.edit
 import helium314.keyboard.keyboard.KeyboardId
 import helium314.keyboard.keyboard.KeyboardMode
 import helium314.keyboard.keyboard.KeyboardSwitcher
@@ -109,28 +108,22 @@ internal class DimGoTrial(private val toss: () -> Boolean = { Random.nextBoolean
 object LabsDimGo {
     const val ENABLED = "labs_dim_go"
     private const val PREFIX = LabsStrip.COUNTER_PREFIX + "dim_go_"
-    private val trial = DimGoTrial()
+    private val mode = RefinementMode(PREFIX)
+    private val trial = DimGoTrial(mode::choose)
     internal val results = MutableStateFlow(GoCounts())
-    private var loaded = false
     private val scope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
     private var pending: Job? = null
 
     internal fun load(context: Context) {
         if (BuildConfig.BUILD_TYPE != "labs") return
         val values = trial.counts.values
-        if (!loaded) {
-            val prefs = context.prefs()
-            for (i in values.indices) values[i] = prefs.getLong("$PREFIX$i", 0L)
-            loaded = true
-        }
+        mode.load(context, values) { hide(context, true) }
         results.value = GoCounts(values.copyOf())
     }
 
     private fun save(context: Context) {
         val values = trial.counts.values
-        context.prefs().edit {
-            values.forEachIndexed { i, value -> putLong("$PREFIX$i", value) }
-        }
+        mode.save(context, values)
         trial.saved()
         results.value = GoCounts(values.copyOf())
     }
@@ -154,7 +147,7 @@ object LabsDimGo {
         if (BuildConfig.BUILD_TYPE != "labs") return
         if (!eligible(settings, editor) || !ime.prefs().getBoolean(ENABLED, false) ||
             KeyboardTheme.getCurrentColorThemeName(ime) != KeyboardTheme.THEME_IOS27) return stop(true)
-        if (!loaded) load(ime)
+        load(ime)
         trial.field(restarting)
         selection(ime, editor.initialSelStart, editor.initialSelEnd, -1, -1)
     }

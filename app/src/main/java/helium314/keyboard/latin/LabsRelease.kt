@@ -6,7 +6,6 @@ import android.content.Context
 import android.os.Build
 import android.os.SystemClock
 import android.view.inputmethod.EditorInfo
-import androidx.core.content.edit
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.SettingsValues
 import helium314.keyboard.latin.utils.prefs
@@ -75,25 +74,19 @@ internal class ReleaseTrial(private val toss: () -> Boolean = { Random.nextBoole
 object LabsRelease {
     const val PREF_KEY = "labs_preview_release"
     private const val PREFIX = LabsStrip.COUNTER_PREFIX + "release_"
-    private val trial = ReleaseTrial()
-    private var loaded = false
+    private val mode = RefinementMode(PREFIX)
+    private val trial = ReleaseTrial(mode::choose)
     private var cancel: Runnable? = null
     internal val results = MutableStateFlow(trial.totals.copyOf())
 
     internal fun load(context: Context) {
         if (BuildConfig.BUILD_TYPE != "labs") return
-        if (!loaded) {
-            val prefs = context.prefs()
-            for (i in trial.totals.indices) trial.totals[i] = prefs.getLong("$PREFIX$i", 0L)
-            loaded = true
-        }
+        mode.load(context, trial.totals) { hide(context, true) }
         results.value = trial.totals.copyOf()
     }
 
     private fun save(context: Context) {
-        context.prefs().edit {
-            trial.totals.forEachIndexed { i, n -> putLong("$PREFIX$i", n) }
-        }
+        mode.save(context, trial.totals)
         trial.saved()
         results.value = trial.totals.copyOf()
     }
@@ -113,7 +106,7 @@ object LabsRelease {
             !touchFieldEligible(settings.mIncognitoModeEnabled, attrs.mIsPasswordField,
                 attrs.mNoLearning, editor.inputType, editor.imeOptions) ||
             !context.prefs().getBoolean(PREF_KEY, false)) return disable()
-        if (!loaded) load(context)
+        load(context)
         trial.field(restarting)
     }
 

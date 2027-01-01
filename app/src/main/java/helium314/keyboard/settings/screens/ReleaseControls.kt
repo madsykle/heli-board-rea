@@ -19,7 +19,7 @@ import helium314.keyboard.settings.preferences.Preference
 import helium314.keyboard.settings.preferences.SwitchPreference
 
 @Composable
-internal fun ReleaseControls() {
+internal fun ReleaseControls(compare: Boolean) {
     val context = LocalContext.current
     val counts by LabsRelease.results.collectAsState()
     LaunchedEffect(context) { LabsRelease.load(context) }
@@ -28,7 +28,9 @@ internal fun ReleaseControls() {
         default = false, onCheckedChange = { if (!it) LabsRelease.disable() })
     if (counts.none { it > 0 }) return
     fun n(metric: ReleaseMetric) = counts[metric.ordinal]
-    Text(stringResource(R.string.labs_release_counts, n(ReleaseMetric.INSTANT_DELETE),
+    Text(if (!compare) stringResource(R.string.labs_release_daily, n(ReleaseMetric.FADE_DELETE),
+        n(ReleaseMetric.FADE), n(ReleaseMetric.FINISHED), n(ReleaseMetric.INTERRUPTED))
+        else stringResource(R.string.labs_release_counts, n(ReleaseMetric.INSTANT_DELETE),
         n(ReleaseMetric.INSTANT), n(ReleaseMetric.FADE_DELETE), n(ReleaseMetric.FADE),
         n(ReleaseMetric.FINISHED), n(ReleaseMetric.INTERRUPTED)),
         Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.bodySmall)

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="labs_dim_go" translatable="false">Dim Go for empty URLs · A/B</string>
-    <string name="labs_dim_go_hint" translatable="false">On iOS 27 Dark, randomly dim the Go symbol in half of verified empty URL fields. Go always works. Compare empty presses and overall Go use.</string>
+    <string name="labs_dim_go" translatable="false">Dim Go for empty URLs</string>
+    <string name="labs_dim_go_hint" translatable="false">On iOS 27 Dark, dim the Go symbol in verified empty URL fields. Go always works. Compare empty presses and overall Go use.</string>
     <string name="labs_dim_go_normal" translatable="false">Normal</string>
     <string name="labs_dim_go_dim" translatable="false">Dimmed</string>
     <string name="labs_dim_go_result" translatable="false">%1$s · %2$d presses in %3$d empty views · %4$d total presses across %5$d fields</string>

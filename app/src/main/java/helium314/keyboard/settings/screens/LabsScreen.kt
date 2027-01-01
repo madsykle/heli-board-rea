@@ -37,7 +37,12 @@ import helium314.keyboard.latin.LabsGlide
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.JniUtils
 import helium314.keyboard.latin.LabsAutoCorrectCounters
+import helium314.keyboard.latin.LabsDimGo
 import helium314.keyboard.latin.LabsPreview
+import helium314.keyboard.latin.LabsRelease
+import helium314.keyboard.latin.LabsToolbarMotion
+import helium314.keyboard.latin.LabsTrackpadFeedback
+import helium314.keyboard.latin.RefinementMode
 import helium314.keyboard.latin.LabsUrlStrip
 import helium314.keyboard.latin.PreviewCounts
 import helium314.keyboard.latin.PreviewMetric
@@ -92,6 +97,8 @@ fun LabsScreen(
     val autoCorrectStats by LabsAutoCorrectCounters.stats.collectAsState()
     val modelStatus by LabsShadowEval.status.collectAsState()
     val ctx = LocalContext.current
+    var compareRefinements by remember(ctx) { mutableStateOf(ctx.prefs().getBoolean(RefinementMode.COMPARE, false)) }
+    var wideReturn by remember(ctx) { mutableStateOf(ctx.prefs().getBoolean(LabsDarkStyle.WIDE_RETURN, false)) }
     var darkStyle by remember(ctx) { mutableStateOf(ctx.prefs().getBoolean(LabsDarkStyle.PREF_KEY, false)) }
     var compareGlide by remember(ctx) { mutableStateOf(ctx.prefs().getBoolean(LabsGlide.COMPARE, false)) }
     var compareStrip by remember(ctx) { mutableStateOf(ctx.prefs().getBoolean(LabsStrip.PREF_COMPARE, false)) }
@@ -176,6 +183,33 @@ fun LabsScreen(
                         })
                 }
                 item {
+                    SwitchPreference(name = stringResource(R.string.labs_wide_return),
+                        key = LabsDarkStyle.WIDE_RETURN, default = false,
+                        description = stringResource(R.string.labs_wide_return_hint),
+                        onCheckedChange = {
+                            wideReturn = it
+                            KeyboardSwitcher.getInstance().setThemeNeedsReload()
+                        })
+                    if (darkStyle && wideReturn) LabsDarkStyle.returnWidths?.let {
+                        Text(stringResource(R.string.labs_return_widths, it.original, it.adjusted, it.target),
+                            Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                item {
+                    SwitchPreference(name = stringResource(R.string.labs_compare_refinements),
+                        key = RefinementMode.COMPARE, default = false,
+                        description = stringResource(R.string.labs_compare_refinements_hint),
+                        onCheckedChange = {
+                            compareRefinements = it
+                            LabsPreview.load(ctx)
+                            LabsRelease.load(ctx)
+                            LabsToolbarMotion.load(ctx)
+                            LabsTrackpadFeedback.load(ctx)
+                            LabsUrlStrip.load(ctx)
+                            LabsDimGo.load(ctx)
+                        })
+                }
+                item {
                     SwitchPreference(name = stringResource(R.string.labs_preview_title),
                         key = LabsPreview.PREF_KEY, default = false,
                         description = stringResource(R.string.labs_preview_hint),
@@ -186,9 +220,9 @@ fun LabsScreen(
                     Preference(name = stringResource(R.string.labs_preview_reset),
                         onClick = { LabsPreview.reset(ctx) })
                 }
-                item { ReleaseControls() }
-                item { TrackpadFeedbackControls() }
-                item { ToolbarMotionControls() }
+                item { ReleaseControls(compareRefinements) }
+                item { TrackpadFeedbackControls(compareRefinements) }
+                item { ToolbarMotionControls(compareRefinements) }
                 item { AddressControls() }
                 item { DimGoControls() }
                 item {

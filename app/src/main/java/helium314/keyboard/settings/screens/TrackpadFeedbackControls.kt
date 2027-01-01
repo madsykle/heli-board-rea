@@ -19,7 +19,7 @@ import helium314.keyboard.settings.preferences.Preference
 import helium314.keyboard.settings.preferences.SwitchPreference
 
 @Composable
-internal fun TrackpadFeedbackControls() {
+internal fun TrackpadFeedbackControls(compare: Boolean) {
     val context = LocalContext.current
     val totals by LabsTrackpadFeedback.results.collectAsState()
     LaunchedEffect(context) { LabsTrackpadFeedback.load(context) }
@@ -31,7 +31,9 @@ internal fun TrackpadFeedbackControls() {
             key = option.pref, default = false, onCheckedChange = { LabsTrackpadFeedback.disable() })
         val base = option.ordinal * 6
         if (totals[base] + totals[base + 3] > 0L) {
-            Text(stringResource(R.string.labs_trackpad_result,
+            Text(if (!compare) stringResource(R.string.labs_trackpad_daily,
+                totals[base + 4], totals[base + 3], totals[base + 5])
+                else stringResource(R.string.labs_trackpad_result,
                 totals[base + 1], totals[base], totals[base + 2],
                 totals[base + 4], totals[base + 3], totals[base + 5]),
                 Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.bodySmall)

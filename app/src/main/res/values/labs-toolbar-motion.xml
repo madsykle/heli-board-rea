@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="labs_toolbar_motion_title" translatable="false">Toolbar reveal A/B</string>
-    <string name="labs_toolbar_motion_hint" translatable="false">Compare an instant switch with a 100 ms reveal when you open or close the toolbar. Randomised per field in Refined dark. The incoming row is usable immediately.</string>
+    <string name="labs_toolbar_motion_title" translatable="false">Toolbar reveal</string>
+    <string name="labs_toolbar_motion_hint" translatable="false">In Refined dark, fade in the new row over 100 ms when you open or close the toolbar. The incoming row is usable immediately.</string>
     <string name="labs_toolbar_instant" translatable="false">Instant</string>
     <string name="labs_toolbar_reveal" translatable="false">Reveal</string>
     <string name="labs_toolbar_timing" translatable="false">%1$s · %2$d taps · %3$s to first draw · %4$d missed</string>

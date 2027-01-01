@@ -20,7 +20,7 @@ import helium314.keyboard.settings.preferences.SwitchPreference
 import java.util.Locale
 
 @Composable
-internal fun ToolbarMotionControls() {
+internal fun ToolbarMotionControls(compare: Boolean) {
     val context = LocalContext.current
     val totals by LabsToolbarMotion.results.collectAsState()
     LaunchedEffect(context) { LabsToolbarMotion.load(context) }
@@ -30,6 +30,7 @@ internal fun ToolbarMotionControls() {
         onCheckedChange = { if (!it) LabsToolbarMotion.disable() })
     if (totals.values.none { it > 0L }) return
     for (reveal in listOf(false, true)) {
+        if (!compare && !reveal) continue
         fun n(metric: ToolbarMetric) = totals[reveal, metric]
         val drawn = n(ToolbarMetric.DRAWN)
         val time = if (drawn == 0L) "—"

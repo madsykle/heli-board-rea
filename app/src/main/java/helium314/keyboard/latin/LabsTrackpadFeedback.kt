@@ -4,7 +4,6 @@ package helium314.keyboard.latin
 import android.content.Context
 import android.os.Build
 import android.view.inputmethod.EditorInfo
-import androidx.core.content.edit
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.SettingsValues
 import helium314.keyboard.latin.utils.prefs
@@ -81,18 +80,14 @@ internal class TrackpadTrial(private val toss: () -> Boolean = { Random.nextBool
 
 object LabsTrackpadFeedback {
     private const val PREFIX = LabsStrip.COUNTER_PREFIX + "trackpad_"
-    private val trial = TrackpadTrial()
+    private val mode = RefinementMode(PREFIX)
+    private val trial = TrackpadTrial(mode::choose)
     internal val results = MutableStateFlow(trial.totals.copyOf())
-    private var loaded = false
     private var showing = false
 
     internal fun load(context: Context) {
         if (BuildConfig.BUILD_TYPE != "labs") return
-        if (!loaded) {
-            val prefs = context.prefs()
-            for (i in trial.totals.indices) trial.totals[i] = prefs.getLong("$PREFIX$i", 0L)
-            loaded = true
-        }
+        mode.load(context, trial.totals) { hide(context, true) }
         results.value = trial.totals.copyOf()
     }
 
@@ -107,7 +102,7 @@ object LabsTrackpadFeedback {
         if (Build.VERSION.SDK_INT >= 30 && settings.mVibrateOn && prefs.getBoolean(TrackpadOption.CUE.pref, false))
             mask = mask or TrackpadOption.CUE.bit
         if (mask == 0) return disable()
-        if (!loaded) load(context)
+        load(context)
         trial.field(mask, restarting)
         showing = true
     }
@@ -139,9 +134,7 @@ object LabsTrackpadFeedback {
     }
 
     private fun save(context: Context) {
-        context.prefs().edit {
-            trial.totals.forEachIndexed { i, n -> putLong("$PREFIX$i", n) }
-        }
+        mode.save(context, trial.totals)
         trial.saved()
         results.value = trial.totals.copyOf()
     }

@@ -176,6 +176,7 @@ public class SettingsValues {
     // User-defined colors
     public final Colors mColors;
     private final boolean mDarkStyleRequested;
+    public final boolean mWideReturnEnabled;
 
     // creation of Colors and SpacingAndPunctuations are the slowest parts in here, but still ok
     public SettingsValues(final Context context, final SharedPreferences prefs, final Resources res,
@@ -321,6 +322,10 @@ public class SettingsValues {
         mUseContactsDictionary = SettingsValues.readUseContactsEnabled(prefs, context);
         mUseAppsDictionary = prefs.getBoolean(Settings.PREF_USE_APPS, Defaults.PREF_USE_APPS);
         mCustomNavBarColor = prefs.getBoolean(Settings.PREF_NAVBAR_COLOR, Defaults.PREF_NAVBAR_COLOR);
+        mWideReturnEnabled = "labs".equals(BuildConfig.BUILD_TYPE) && mColors.getRefinedDark()
+                && mDisplayOrientation == Configuration.ORIENTATION_PORTRAIT
+                && !mIsFloatingKeyboard && !mIsSplitKeyboardEnabled && !mOneHandedModeEnabled
+                && prefs.getBoolean(LabsDarkStyle.WIDE_RETURN, false);
         mKeyGapScale = Settings.readKeyGapScale(prefs, isLandscape, isFolded);
         mSettingsValuesForSuggestion = new SettingsValuesForSuggestion(
                 mBlockPotentiallyOffensive,

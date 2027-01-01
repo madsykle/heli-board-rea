@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="labs_release_title" translatable="false">Key preview fade A/B</string>
-    <string name="labs_release_hint" translatable="false">In Refined dark, randomly compare instant dismissal with a 60 ms fade per field. A new press stops the fade. Count a quick delete if the next key is delete within 1.5 seconds.</string>
+    <string name="labs_release_title" translatable="false">Key preview fade</string>
+    <string name="labs_release_hint" translatable="false">In Refined dark, fade the preview over 60 ms after release. A new press stops the fade. Count a quick delete if the next key is delete within 1.5 seconds.</string>
     <string name="labs_release_counts" translatable="false">Quick deletes per release\nInstant · %1$d/%2$d    Fade · %3$d/%4$d\nFades · %5$d finished · %6$d interrupted</string>
     <string name="labs_release_reset" translatable="false">Reset preview fade counters</string>
+    <string name="labs_release_daily" translatable="false">%1$d/%2$d quick deletes · %3$d fades finished · %4$d interrupted</string>
 </resources>

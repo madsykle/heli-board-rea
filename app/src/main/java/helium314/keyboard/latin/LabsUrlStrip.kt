@@ -4,7 +4,6 @@ package helium314.keyboard.latin
 import android.content.Context
 import android.content.res.Configuration
 import android.view.inputmethod.EditorInfo
-import androidx.core.content.edit
 import helium314.keyboard.keyboard.KeyboardMode
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.SettingsValues
@@ -57,17 +56,13 @@ internal class UrlStripTrial(private val toss: () -> Boolean = { Random.nextBool
 object LabsUrlStrip {
     const val PREF = "labs_compact_url_strip"
     private const val PREFIX = LabsStrip.COUNTER_PREFIX + "url_height_"
-    private val trial = UrlStripTrial()
-    private var loaded = false
+    private val mode = RefinementMode(PREFIX)
+    private val trial = UrlStripTrial(mode::choose)
     internal val results = MutableStateFlow(trial.totals.copyOf())
 
     internal fun load(context: Context) {
         if (BuildConfig.BUILD_TYPE != "labs") return
-        if (!loaded) {
-            val prefs = context.prefs()
-            for (i in trial.totals.indices) trial.totals[i] = prefs.getLong("$PREFIX$i", 0L)
-            loaded = true
-        }
+        mode.load(context, trial.totals) { hide(context, true) }
         results.value = trial.totals.copyOf()
     }
 
@@ -79,7 +74,7 @@ object LabsUrlStrip {
             context.resources.configuration.orientation != Configuration.ORIENTATION_PORTRAIT ||
             !touchFieldEligible(settings.mIncognitoModeEnabled, attrs.mIsPasswordField, attrs.mNoLearning,
                 editor.inputType, editor.imeOptions) || !context.prefs().getBoolean(PREF, false)) return disable()
-        if (!loaded) load(context)
+        load(context)
         trial.start(restarting)
     }
 
@@ -104,9 +99,7 @@ object LabsUrlStrip {
     }
 
     private fun save(context: Context) {
-        context.prefs().edit {
-            trial.totals.forEachIndexed { i, value -> putLong("$PREFIX$i", value) }
-        }
+        mode.save(context, trial.totals)
         results.value = trial.totals.copyOf()
         trial.saved()
     }

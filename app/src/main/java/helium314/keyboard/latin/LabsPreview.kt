@@ -3,7 +3,6 @@ package helium314.keyboard.latin
 
 import android.content.Context
 import android.view.inputmethod.EditorInfo
-import androidx.core.content.edit
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.SettingsValues
 import helium314.keyboard.latin.utils.prefs
@@ -73,26 +72,20 @@ internal class PreviewTrial(private val toss: () -> Boolean = { Random.nextBoole
 object LabsPreview {
     const val PREF_KEY = "labs_preview_single_measure"
     private const val PREFIX = LabsStrip.COUNTER_PREFIX + "preview_"
-    private val trial = PreviewTrial()
-    private var loaded = false
+    private val mode = RefinementMode(PREFIX)
+    private val trial = PreviewTrial(mode::choose)
     internal val results = MutableStateFlow(PreviewCounts())
 
     internal fun load(context: Context) {
         if (BuildConfig.BUILD_TYPE != "labs") return
         val values = trial.counts.values
-        if (!loaded) {
-            val prefs = context.prefs()
-            for (i in values.indices) values[i] = prefs.getLong("$PREFIX$i", 0L)
-            loaded = true
-        }
+        mode.load(context, values) { hide(context, true) }
         results.value = PreviewCounts(values.copyOf())
     }
 
     private fun save(context: Context) {
         val values = trial.counts.values
-        context.prefs().edit {
-            values.forEachIndexed { i, value -> putLong("$PREFIX$i", value) }
-        }
+        mode.save(context, values)
         trial.saved()
         results.value = PreviewCounts(values.copyOf())
     }
@@ -113,7 +106,7 @@ object LabsPreview {
                 attrs.mNoLearning, editor.inputType, editor.imeOptions) ||
             !fixedPreview(colors.previewBubbleAboveKey, colors.keyPreviewWidthRatio, colors.keyPreviewHeightRatio) ||
             !context.prefs().getBoolean(PREF_KEY, false)) return disable()
-        if (!loaded) load(context)
+        load(context)
         trial.start(restarting)
     }
 

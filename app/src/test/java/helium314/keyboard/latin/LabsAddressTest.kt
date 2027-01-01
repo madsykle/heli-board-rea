@@ -6,6 +6,7 @@ import helium314.keyboard.keyboard.KeyboardElement
 import helium314.keyboard.keyboard.KeyboardMode
 import helium314.keyboard.keyboard.internal.keyboard_parser.addressPeriodIndex
 import helium314.keyboard.keyboard.internal.keyboard_parser.addressPeriodSelector
+import helium314.keyboard.keyboard.internal.keyboard_parser.widenReturn
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyData
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyLabel
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyType
@@ -16,6 +17,29 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class LabsAddressTest {
+    @Test
+    fun widerReturnPreservesActionsAndRoomForAnAddressPeriod() {
+        val original = listOf<KeyData>(TextKeyData(label = KeyLabel.SYMBOL_ALPHA, width = 0.15f),
+            TextKeyData(label = "emoji"), TextKeyData(label = KeyLabel.SPACE, width = -1f),
+            TextKeyData(label = KeyLabel.ACTION, width = 0.15f, labelFlags = 16))
+        val row = original.toMutableList()
+        assertEquals(0.15f, widenReturn(row, 0.1f))
+        assertEquals(listOf(0.125f, 0.125f, -1f, 0.25f), row.map { it.width })
+        assertEquals(original.map { it.label }, row.map { it.label })
+        assertEquals(16, row.last().labelFlags)
+        assertEquals(0.15f, original.last().width)
+        assertEquals(3, addressPeriodIndex(row, 0.1f))
+        assertEquals(0.25f, widenReturn(row, 0.1f))
+        for ((index, replacement) in listOf(1 to TextKeyData(label = KeyLabel.COMMA),
+            2 to original[2].copy(newWidth = 0.5f), 3 to original[3].copy(newWidth = 0.3f))) {
+            val other = original.toMutableList()
+            other[index] = replacement
+            val untouched = other.toList()
+            assertNull(widenReturn(other, 0.1f))
+            assertEquals(untouched, other)
+        }
+    }
+
     @Test
     fun selectorAndEditorTypeOnlyMatchAddresses() {
         fun mode(variation: Int) = addressMode(InputType.TYPE_CLASS_TEXT or variation)

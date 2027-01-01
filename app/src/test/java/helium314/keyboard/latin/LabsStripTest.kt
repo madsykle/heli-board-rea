@@ -12,6 +12,37 @@ import kotlin.test.assertTrue
 
 class LabsStripTest {
     @Test
+    fun dailyRefinementsKeepComparisonHistorySeparateAndFlushBeforeSwitching() {
+        var tosses = 0
+        val mode = RefinementMode("sample_") { ++tosses % 2 == 0 }
+        val trial = UrlStripTrial(mode::choose)
+        val saved = mutableListOf<String>()
+        fun select(compare: Boolean) = mode.select(compare) {
+            saved += mode.prefix
+            trial.stop(true)
+        }
+        assertTrue(select(false))
+        repeat(4) {
+            trial.start(false)
+            assertTrue(trial.hidden)
+        }
+        assertEquals(0, tosses)
+        assertTrue(select(true))
+        assertEquals("sample_", mode.prefix)
+        trial.start(true)
+        assertFalse(trial.hidden)
+        assertFalse(select(true))
+        trial.start(true)
+        assertFalse(trial.hidden)
+        assertEquals(1, tosses)
+        trial.start(false)
+        assertTrue(trial.hidden)
+        assertTrue(select(false))
+        assertEquals(listOf("sample_daily_", "sample_"), saved)
+        assertEquals("sample_daily_", mode.prefix)
+    }
+
+    @Test
     fun compactUrlTracksOneHeightPerFieldAndRevealsAutofillUntilFieldChange() {
         var tosses = 0
         val trial = UrlStripTrial { ++tosses == 1 }

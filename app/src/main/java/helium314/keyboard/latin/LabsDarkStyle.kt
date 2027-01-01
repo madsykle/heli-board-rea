@@ -4,9 +4,21 @@ package helium314.keyboard.latin
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Drawing only. Never adjust hit boxes, proximity coordinates or the imported layout. */
+/** Drawing adjustments leave hit boxes alone. Wider Return is a separate layout opt-in. */
 object LabsDarkStyle {
     const val PREF_KEY = "labs_refined_dark"
+    const val WIDE_RETURN = "labs_wide_return"
+
+    // Latest parsed portrait row only. Compare estimated cap widths on the same grid.
+    internal data class ReturnWidths(val original: Int, val adjusted: Int, val target: Int)
+    internal var returnWidths: ReturnWidths? = null
+        private set
+
+    internal fun measureReturn(before: Float, after: Float, base: Int, gap: Int, panel: Int) {
+        returnWidths = ReturnWidths((before * base).roundToInt() - gap,
+            (after * base).roundToInt() - gap, (panel * 249f / 1080f).roundToInt())
+    }
+
     const val PANEL = 0xEB19191B.toInt()
     const val KEY = 0xB84C4C4E.toInt()
     const val POPUP = 0xFF626265.toInt()

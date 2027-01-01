@@ -10,6 +10,7 @@ import android.text.TextUtils
 import android.view.inputmethod.EditorInfo
 import helium314.keyboard.compat.EditorInfoCompatUtils.imeActionName
 import helium314.keyboard.latin.AddressArm
+import helium314.keyboard.latin.LabsDarkStyle
 import helium314.keyboard.latin.CapsMode
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.RichInputMethodSubtype
@@ -40,7 +41,8 @@ data class KeyboardId(
     val internalAction: KeyboardLayoutSet.InternalAction?,
     val emojiSearchAvailable: Boolean,
     // Include the field assignment so a cached URL layout cannot cross a privacy boundary.
-    val addressArm: AddressArm? = null
+    val addressArm: AddressArm? = null,
+    val wideReturn: Boolean = false
 ) {
     // Set once by the parser, retained with the cached keyboard and excluded from equality.
     internal var addressRowSupported = false
@@ -68,6 +70,9 @@ data class KeyboardId(
         params.internalAction,
         params.emojiSearchAvailable,
         params.addressArm,
+        params.settingsValues?.mWideReturnEnabled == true && !params.isSpellChecker &&
+            params.internalAction == null && !params.isSplitLayoutEnabled &&
+            LabsDarkStyle.allowsField(params.editorInfo.inputType, params.editorInfo.imeOptions),
     ) {
         editorInfo = params.editorInfo
     }

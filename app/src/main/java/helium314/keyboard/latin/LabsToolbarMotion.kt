@@ -5,7 +5,6 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.os.Build
 import android.view.inputmethod.EditorInfo
-import androidx.core.content.edit
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.SettingsValues
 import helium314.keyboard.latin.utils.ToolbarMode
@@ -94,27 +93,21 @@ internal class ToolbarMotionTrial(private val toss: () -> Boolean = { Random.nex
 object LabsToolbarMotion {
     const val PREF_KEY = "labs_toolbar_reveal"
     private const val PREFIX = LabsStrip.COUNTER_PREFIX + "toolbar_"
-    private val trial = ToolbarMotionTrial()
-    private var loaded = false
+    private val mode = RefinementMode(PREFIX)
+    private val trial = ToolbarMotionTrial(mode::choose)
     internal val results = MutableStateFlow(ToolbarCounts())
     private var clear: (() -> Unit)? = null
 
     internal fun load(context: Context) {
         if (BuildConfig.BUILD_TYPE != "labs") return
         val values = trial.counts.values
-        if (!loaded) {
-            val prefs = context.prefs()
-            for (i in values.indices) values[i] = prefs.getLong("$PREFIX$i", 0L)
-            loaded = true
-        }
+        mode.load(context, values) { hide(context, true) }
         results.value = ToolbarCounts(values.copyOf())
     }
 
     private fun save(context: Context) {
         val values = trial.counts.values
-        context.prefs().edit {
-            values.forEachIndexed { i, n -> putLong("$PREFIX$i", n) }
-        }
+        mode.save(context, values)
         trial.saved()
         results.value = ToolbarCounts(values.copyOf())
     }
@@ -134,7 +127,7 @@ object LabsToolbarMotion {
             !touchFieldEligible(settings.mIncognitoModeEnabled, attrs.mIsPasswordField,
                 attrs.mNoLearning, editor.inputType, editor.imeOptions) ||
             !context.prefs().getBoolean(PREF_KEY, false)) return disable()
-        if (!loaded) load(context)
+        load(context)
         trial.field(restarting)
     }
 

@@ -16,6 +16,7 @@ import helium314.keyboard.keyboard.internal.keyboard_parser.floris.SimplePopups
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.TextKeyData
 import helium314.keyboard.latin.AddressArm
 import helium314.keyboard.latin.BuildConfig
+import helium314.keyboard.latin.LabsDarkStyle
 import helium314.keyboard.latin.common.isEmoji
 import helium314.keyboard.latin.define.DebugFlags
 import helium314.keyboard.latin.settings.Settings
@@ -250,6 +251,13 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
             )
             baseKeys.removeAt(baseKeys.lastIndex)
         }
+        if (BuildConfig.BUILD_TYPE == "labs" && params.mId.wideReturn &&
+            params.mId.element.isAlphabet && !params.mLocaleKeyboardInfos.hasZwnjKey) {
+            widenReturn(functionalKeysBottom, params.mDefaultKeyWidth)?.let { original ->
+                LabsDarkStyle.measureReturn(original, functionalKeysBottom.last().width,
+                    params.mBaseWidth, params.mHorizontalGap, params.mOccupiedWidth)
+            }
+        }
         if (BuildConfig.BUILD_TYPE == "labs" && params.mId.addressArm != null &&
             params.mId.element.isAlphabet && !params.mLocaleKeyboardInfos.hasZwnjKey &&
             baseKeys.none { row -> row.any { it.isAddressPeriod() } }) {
@@ -355,6 +363,22 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
         private const val TAG = "KeyboardParser"
     }
 
+}
+
+/** Resize only this parsed four-key row. Keep space flexible for an optional address period. */
+internal fun widenReturn(row: MutableList<KeyData>, defaultWidth: Float): Float? {
+    if (row.size != 4 || row[0].label != KeyLabel.SYMBOL_ALPHA || row[1].label != "emoji" ||
+        row[2].label != KeyLabel.SPACE || row[3].label != KeyLabel.ACTION ||
+        (row[2].width != 0f && row[2].width != -1f) || defaultWidth !in 0.01f..0.125f ||
+        row.any { it.type == KeyType.PLACEHOLDER }) return null
+    fun width(i: Int) = row[i].width.let { if (it == 0f) defaultWidth else it }
+    val original = width(3)
+    if (width(0) !in 0.01f..0.25f || width(1) !in 0.01f..0.25f ||
+        original !in 0.01f..0.25f || width(0) + width(1) + original > 0.6f) return null
+    row[0] = row[0].copy(newWidth = 0.125f)
+    row[1] = row[1].copy(newWidth = 0.125f)
+    row[3] = row[3].copy(newWidth = 0.25f)
+    return original
 }
 
 // A plain ASCII period is required even with a locale that localises sentence punctuation.
