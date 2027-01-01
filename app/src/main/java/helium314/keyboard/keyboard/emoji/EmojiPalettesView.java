@@ -420,6 +420,7 @@ public final class EmojiPalettesView extends LinearLayout
 
     @Override
     protected void onDetachedFromWindow() {
+        if (mNavigation != null) mNavigation.cancelReveal();
         endGridReveal();
         if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsEmojiReveal.INSTANCE.close();
         super.onDetachedFromWindow();
@@ -487,6 +488,7 @@ public final class EmojiPalettesView extends LinearLayout
         if ("labs".equals(BuildConfig.BUILD_TYPE) && visibility != VISIBLE) {
             LabsEmojiGrid.INSTANCE.close();
             LabsEmojiNavigation.INSTANCE.close();
+            if (mNavigation != null) mNavigation.cancelReveal();
             endGridReveal();
             LabsEmojiReveal.INSTANCE.close();
         }
@@ -496,6 +498,7 @@ public final class EmojiPalettesView extends LinearLayout
         if ("labs".equals(BuildConfig.BUILD_TYPE)) {
             LabsEmojiGrid.INSTANCE.close();
             LabsEmojiNavigation.INSTANCE.close();
+            if (mNavigation != null) mNavigation.cancelReveal();
             endGridReveal();
             LabsEmojiReveal.INSTANCE.close();
         }

@@ -6,13 +6,16 @@
 
 package helium314.keyboard.keyboard.internal;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
+import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
 
 import helium314.keyboard.keyboard.Key;
 import helium314.keyboard.latin.BuildConfig;
 import helium314.keyboard.latin.LabsPreview;
+import helium314.keyboard.latin.PreviewEntrance;
 import helium314.keyboard.latin.common.ColorType;
 import helium314.keyboard.latin.common.Colors;
 import helium314.keyboard.latin.common.CoordinateUtils;
@@ -53,12 +56,8 @@ public final class KeyPreviewChoreographer {
         mParams = params;
     }
 
-    public KeyPreviewView getKeyPreviewView(final Key key, final ViewGroup placerView) {
-        KeyPreviewView keyPreviewView = mShowingKeyPreviewViews.remove(key);
-        if (keyPreviewView != null) {
-            return keyPreviewView;
-        }
-        keyPreviewView = mFreeKeyPreviewViews.poll();
+    private KeyPreviewView obtainKeyPreviewView(final ViewGroup placerView) {
+        KeyPreviewView keyPreviewView = mFreeKeyPreviewViews.poll();
         if (keyPreviewView != null) {
             return keyPreviewView;
         }
@@ -103,14 +102,20 @@ public final class KeyPreviewChoreographer {
     public void placeAndShowKeyPreview(final Key key, final KeyboardIconsSet iconsSet,
             final KeyDrawParams drawParams, final int fullKeyboardViewWidth, final int[] keyboardOrigin,
             final ViewGroup placerView) {
+        final boolean refined = "labs".equals(BuildConfig.BUILD_TYPE)
+                && Settings.getValues().mColors.getRefinedDark();
         final boolean timing = "labs".equals(BuildConfig.BUILD_TYPE) && LabsPreview.INSTANCE.active();
         final long start = timing ? System.nanoTime() : 0;
-        final KeyPreviewView keyPreviewView = getKeyPreviewView(key, placerView);
-        if (timing) keyPreviewView.beginFirstDraw(start);
+        // Retain the active entrance and its first-draw sample across a same-key refresh.
+        final KeyPreviewView existing = refined ? mShowingKeyPreviewViews.get(key)
+                : mShowingKeyPreviewViews.remove(key);
+        final boolean visible = refined && existing != null;
+        final KeyPreviewView keyPreviewView = existing != null ? existing : obtainKeyPreviewView(placerView);
+        if (timing && !visible) keyPreviewView.beginFirstDraw(start);
         placeKeyPreview(key, keyPreviewView, iconsSet, drawParams, fullKeyboardViewWidth, keyboardOrigin,
                 timing && LabsPreview.INSTANCE.single());
-        showKeyPreview(key, keyPreviewView);
-        if (timing) LabsPreview.INSTANCE.setup(keyPreviewView.wasReused(), System.nanoTime() - start);
+        showKeyPreview(key, keyPreviewView, refined, visible);
+        if (timing && !visible) LabsPreview.INSTANCE.setup(keyPreviewView.wasReused(), System.nanoTime() - start);
     }
 
     private void placeKeyPreview(Key key, KeyPreviewView keyPreviewView, KeyboardIconsSet iconsSet,
@@ -186,13 +191,23 @@ public final class KeyPreviewChoreographer {
         keyPreviewView.setPivotY(previewHeight);
     }
 
-    void showKeyPreview(final Key key, final KeyPreviewView keyPreviewView) {
-        if (Settings.getValues().mColors.getRefinedDark() && !mShowingKeyPreviewViews.containsKey(key)) {
+    private void showKeyPreview(final Key key, final KeyPreviewView keyPreviewView,
+            final boolean refined, final boolean visible) {
+        if (refined) {
             // Anchor the short rise to the visible bubble, excluding its transparent tail.
             keyPreviewView.setPivotY(keyPreviewView.getMeasuredHeight() - keyPreviewView.getPaddingBottom());
-            keyPreviewView.setScaleX(0.94f);
-            keyPreviewView.setScaleY(0.91f);
-            keyPreviewView.animate().scaleX(1f).scaleY(1f).setDuration(65).setInterpolator(DarkPreview.EASE_OUT).start();
+            final PreviewEntrance entrance = PreviewEntrance.choose(visible,
+                    Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled());
+            if (entrance == PreviewEntrance.RISE) {
+                keyPreviewView.setScaleX(0.94f);
+                keyPreviewView.setScaleY(0.91f);
+                keyPreviewView.animate().scaleX(1f).scaleY(1f).setDuration(65)
+                        .setInterpolator(DarkPreview.EASE_OUT).start();
+            } else if (entrance == PreviewEntrance.INSTANT) {
+                if (visible) keyPreviewView.animate().cancel();
+                keyPreviewView.setScaleX(1f);
+                keyPreviewView.setScaleY(1f);
+            }
         }
         keyPreviewView.setVisibility(View.VISIBLE);
         mShowingKeyPreviewViews.put(key, keyPreviewView);

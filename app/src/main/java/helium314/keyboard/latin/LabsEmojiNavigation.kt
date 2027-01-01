@@ -6,6 +6,11 @@ import android.content.Context
 import android.os.Build
 import helium314.keyboard.latin.settings.Settings
 
+internal fun emojiRailOffset(left: Int, width: Int, viewport: Int, content: Int): Int? {
+    if (width <= 0 || viewport <= 0 || content <= 0) return null
+    return (left + (width - viewport) / 2).coerceIn(0, (content - viewport).coerceAtLeast(0))
+}
+
 internal fun supportsEmojiNavigation(count: Int, hasSearch: Boolean, hasSpace: Boolean,
                                      alphaRight: Int, deleteLeft: Int, minimumWidth: Int) =
     count == 4 && hasSearch && hasSpace && alphaRight > 0 &&

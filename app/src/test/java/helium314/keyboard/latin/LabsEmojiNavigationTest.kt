@@ -8,6 +8,16 @@ import kotlin.test.assertTrue
 
 class LabsEmojiNavigationTest {
     @Test
+    fun categoryCentringWaitsForLayoutAndClampsBothEndsAfterResize() {
+        assertEquals(null, emojiRailOffset(0, 0, 120, 440))
+        assertEquals(null, emojiRailOffset(0, 44, 0, 440))
+        assertEquals(0, emojiRailOffset(0, 44, 120, 440))
+        assertEquals(138, emojiRailOffset(176, 44, 120, 440))
+        assertEquals(320, emojiRailOffset(396, 44, 120, 440))
+        assertEquals(0, emojiRailOffset(396, 44, 480, 440))
+    }
+
+    @Test
     fun preservesRowsWithExtraActionsMissingSearchOrNarrowMiddle() {
         fun accepts(count: Int = 4, search: Boolean = true, space: Boolean = true,
                     left: Int = 54, right: Int = 306) =

@@ -13,6 +13,19 @@ internal fun fixedPreview(bubble: Boolean, width: Float?, height: Float?) =
     bubble && width != null && height != null && width.isFinite() && height.isFinite() &&
         width > 0f && height > 0f
 
+internal enum class PreviewEntrance {
+    RISE, KEEP, INSTANT;
+
+    companion object {
+        @JvmStatic
+        fun choose(visible: Boolean, animations: Boolean) = when {
+            !animations -> INSTANT
+            visible -> KEEP
+            else -> RISE
+        }
+    }
+}
+
 internal enum class PreviewMetric { REUSED, SETUP_US, NEW, NEW_SETUP_US, DRAWN, DRAW_US, MISSED }
 
 internal class PreviewCounts(val values: LongArray = LongArray(2 * PreviewMetric.entries.size)) {

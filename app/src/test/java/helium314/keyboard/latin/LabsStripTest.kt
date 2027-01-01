@@ -113,6 +113,14 @@ class LabsStripTest {
     }
 
     @Test
+    fun previewRefreshKeepsItsRiseAndDisabledMotionAlwaysUsesFullScale() {
+        assertEquals(PreviewEntrance.RISE, PreviewEntrance.choose(false, true))
+        assertEquals(PreviewEntrance.KEEP, PreviewEntrance.choose(true, true))
+        assertEquals(PreviewEntrance.INSTANT, PreviewEntrance.choose(true, false))
+        assertEquals(PreviewEntrance.INSTANT, PreviewEntrance.choose(false, false))
+    }
+
+    @Test
     fun previewTimingsSeparateFirstUseAndReuseAndRejectStaleDraws() {
         var tosses = 0
         val trial = PreviewTrial { ++tosses == 1 }

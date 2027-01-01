@@ -11,6 +11,8 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.view.OneShotPreDrawListener
+import androidx.core.view.doOnPreDraw
 import helium314.keyboard.event.HapticEvent
 import helium314.keyboard.keyboard.Key
 import helium314.keyboard.keyboard.Keyboard
@@ -20,6 +22,7 @@ import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.LabsEmojiNavigation
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.Constants
+import helium314.keyboard.latin.emojiRailOffset
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.supportsEmojiNavigation
 import kotlin.math.roundToInt
@@ -62,7 +65,15 @@ internal class EmojiNavigation(private val panel: EmojiPalettesView, private val
 
     val tabs: LinearLayout get() = if (rail.parent === panel) categories else top
 
+    private var pendingReveal: OneShotPreDrawListener? = null
+
+    fun cancelReveal() {
+        pendingReveal?.removeListener()
+        pendingReveal = null
+    }
+
     fun restore() {
+        cancelReveal()
         if (rail.parent !== panel) return
         search.setOnClickListener(null)
         top.removeView(search)
@@ -115,12 +126,13 @@ internal class EmojiNavigation(private val panel: EmojiPalettesView, private val
     }
 
     fun reveal(tab: View?) {
+        cancelReveal()
         if (tab == null || tab.parent !== categories) return
-        rail.post {
-            if (tab.parent === categories && rail.parent === panel) {
-                val target = tab.left + (tab.width - rail.width) / 2
-                rail.scrollTo(target.coerceAtLeast(0), 0)
-            }
+        pendingReveal = rail.doOnPreDraw {
+            pendingReveal = null
+            if (tab.parent !== categories || rail.parent !== panel || !rail.isShown) return@doOnPreDraw
+            val offset = emojiRailOffset(tab.left, tab.width, rail.width, categories.width)
+            if (offset != null) rail.scrollTo(offset, 0)
         }
     }
 }
