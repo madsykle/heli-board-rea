@@ -5,7 +5,8 @@ import helium314.keyboard.latin.utils.ToolbarMode
 import kotlin.random.Random
 
 internal enum class StripFeature(val key: String) {
-    ROLES("labs_strip_roles"), WIDTHS("labs_strip_widths"), PILL("labs_strip_pill");
+    ROLES("labs_strip_roles"), WIDTHS("labs_strip_widths"), PILL("labs_strip_pill"),
+    REVEAL("labs_strip_reveal");
 
     val bit get() = 1 shl ordinal
 }
@@ -79,13 +80,21 @@ internal enum class StripMetric {
     PREFIX_ONE, CENTER_ONE, ANY_ONE, PREFIX_TWO, CENTER_TWO, ANY_TWO
 }
 
-// Append the always-on counters after the original comparison data so its indices stay stable.
-private val comparisonSize = StripFeature.entries.size * 2 * StripMetric.entries.size
-internal class StripCounts(val values: LongArray = LongArray(comparisonSize + StripFeature.entries.size)) {
-    fun alwaysOnRuns(feature: StripFeature) = values[comparisonSize + feature.ordinal]
+// Preserve the original three A/B blocks followed by their three daily counters.
+// Append each subsequent feature as two arms and one daily counter.
+private const val ORIGINAL_FEATURES = 3
+private val armSize = StripMetric.entries.size
+private val featureSize = 2 * armSize + 1
+internal class StripCounts(val values: LongArray = LongArray(featureSize * StripFeature.entries.size)) {
+    fun dailyIndex(feature: StripFeature) = if (feature.ordinal < ORIGINAL_FEATURES)
+        ORIGINAL_FEATURES * 2 * armSize + feature.ordinal else (feature.ordinal + 1) * featureSize - 1
 
-    fun base(feature: StripFeature, treatment: Boolean) =
-        (feature.ordinal * 2 + if (treatment) 1 else 0) * StripMetric.entries.size
+    fun alwaysOnRuns(feature: StripFeature) = values[dailyIndex(feature)]
+
+    fun base(feature: StripFeature, treatment: Boolean): Int {
+        val stride = if (feature.ordinal < ORIGINAL_FEATURES) 2 * armSize else featureSize
+        return feature.ordinal * stride + if (treatment) armSize else 0
+    }
 
     fun snapshot() = StripCounts(values.copyOf())
 }
@@ -147,7 +156,7 @@ internal class StripTrial(private val toss: () -> Boolean = { Random.nextBoolean
         for (feature in StripFeature.entries) {
             if (mask and feature.bit == 0) continue
             val index = if (comparing) counts.base(feature, treatment and feature.bit != 0) + metric.ordinal
-                else comparisonSize + feature.ordinal
+                else counts.dailyIndex(feature)
             counts.values[index]++
         }
         dirty = true
@@ -155,9 +164,13 @@ internal class StripTrial(private val toss: () -> Boolean = { Random.nextBoolean
 
     fun saved() { dirty = false }
 
-    fun drawn(pending: Boolean): Int {
+    fun shouldReveal(eligible: Boolean) = eligible && treatment and StripFeature.REVEAL.bit != 0 &&
+        runs and StripFeature.REVEAL.bit == 0
+
+    fun drawn(pending: Boolean, revealEligible: Boolean = false): Int {
         correcting = pending
-        val mask = if (pending) enabled else enabled and StripFeature.PILL.bit.inv()
+        var mask = if (pending) enabled else enabled and StripFeature.PILL.bit.inv()
+        if (!revealEligible) mask = mask and StripFeature.REVEAL.bit.inv()
         add(mask and fields.inv(), StripMetric.FIELDS)
         add(mask and runs.inv(), StripMetric.RUNS)
         fields = fields or mask
@@ -191,7 +204,8 @@ internal class StripTrial(private val toss: () -> Boolean = { Random.nextBoolean
     }
 
     fun hit(prefix: Int, center: Boolean, any: Boolean) {
-        val mask = enabled and StripFeature.PILL.bit.inv()
+        // Only layout changes participate in candidate hit-rate comparisons.
+        val mask = enabled and (StripFeature.ROLES.bit or StripFeature.WIDTHS.bit)
         add(mask, if (prefix == 1) StripMetric.PREFIX_ONE else StripMetric.PREFIX_TWO)
         if (center) add(mask, if (prefix == 1) StripMetric.CENTER_ONE else StripMetric.CENTER_TWO)
         if (any) add(mask, if (prefix == 1) StripMetric.ANY_ONE else StripMetric.ANY_TWO)

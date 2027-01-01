@@ -162,4 +162,6 @@
     <string name="labs_wide_return" translatable="false">Wider Return key</string>
     <string name="labs_wide_return_hint" translatable="false">In Refined dark portrait mode, give Return a quarter of the 123 · emoji · space · Return row. This changes tap areas and leaves less room for space.</string>
     <string name="labs_return_widths" translatable="false">Last Return width estimate · %1$d → %2$d px · reference %3$d px</string>
+    <string name="labs_strip_reveal" translatable="false">Suggestion reveal</string>
+    <string name="labs_strip_reveal_hint" translatable="false">In Refined dark, ease the first suggestions into view over 80 ms. You can tap them straight away.</string>
 </resources>

@@ -264,6 +264,7 @@ fun LabsScreen(
                         StripFeature.ROLES -> R.string.labs_strip_roles to R.string.labs_strip_roles_hint
                         StripFeature.WIDTHS -> R.string.labs_strip_widths to R.string.labs_strip_widths_hint
                         StripFeature.PILL -> R.string.labs_strip_pill to R.string.labs_strip_pill_hint
+                        StripFeature.REVEAL -> R.string.labs_strip_reveal to R.string.labs_strip_reveal_hint
                     }
                     SwitchPreference(name = stringResource(title), key = feature.key, default = false,
                         description = stringResource(summary), onCheckedChange = { LabsStrip.stop() })
@@ -704,6 +705,7 @@ private fun StripComparison(feature: StripFeature, counts: StripCounts) {
                             append("\n$reverts reverts · ${rate(reverts, runs)} of runs")
                         } else {
                             append("\nKept · ${rate(picks - deletes, runs)} of runs")
+                            if (feature == StripFeature.REVEAL) return@buildString
                             fun hits(prefix: Int, total: Long, center: Long, any: Long) {
                                 append("\n$prefix · $total · ${rate(center, total)} / ${rate(any, total)}")
                             }

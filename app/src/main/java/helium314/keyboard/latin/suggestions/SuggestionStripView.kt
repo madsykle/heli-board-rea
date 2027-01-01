@@ -203,6 +203,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private var toolbarToken = 0L
     private var incomingRow: View? = null
     private var toolbarAnimator: ValueAnimator? = null
+    private var suggestionAnimator: ValueAnimator? = null
     private val clearToolbarMotion: () -> Unit = { endToolbarMotion() }
     private var undoChip: TextView? = null
     private var undoDismiss: Runnable? = null
@@ -339,7 +340,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     private fun applyToolbarVisibility(toolbarVisible: Boolean) {
-        if (toolbarVisible) dismissCorrectionUndo()
+        if (toolbarVisible) {
+            endSuggestionReveal()
+            dismissCorrectionUndo()
+        }
         pinnedKeys.isVisible = !toolbarVisible
         suggestionsStrip.isVisible = !toolbarVisible
         toolbarContainer.isVisible = toolbarVisible
@@ -362,6 +366,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             setToolbarVisibility(show)
             return
         }
+        endSuggestionReveal()
         val initial = if (toolbarAnimator == null) 0.70f
             else (if (show) suggestionsStrip else toolbarContainer).alpha.coerceIn(0.70f, 1f)
         endToolbarMotion()
@@ -467,6 +472,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
         val width = (chip.paint.measureText(chip.text.toString()).toInt() + 24.dpToPx(resources))
             .coerceIn(64.dpToPx(resources), maxWidth)
+        endSuggestionReveal()
         undoChip = chip
         undoDismiss = onDismiss
         withoutStripTransition {
@@ -553,6 +559,31 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private fun pendingCorrection() = suggestedWords.mWillAutoCorrect &&
         wordViews[1].parent === suggestionsStrip && wordViews[1].tag == SuggestedWords.INDEX_OF_AUTO_CORRECTION
 
+    private fun revealSuggestions() {
+        val animator = ValueAnimator.ofFloat(0.8f, 1f)
+        suggestionAnimator = animator
+        suggestionsStrip.alpha = 0.8f
+        animator.duration = 80L
+        animator.addUpdateListener {
+            if (suggestionAnimator === it) suggestionsStrip.alpha = it.animatedValue as Float
+        }
+        animator.addListener(object : AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: Animator) {
+                if (suggestionAnimator !== animation) return
+                suggestionAnimator = null
+                suggestionsStrip.alpha = 1f
+            }
+        })
+        animator.start()
+    }
+
+    private fun endSuggestionReveal() {
+        val animator = suggestionAnimator ?: return
+        suggestionAnimator = null
+        animator.cancel()
+        suggestionsStrip.alpha = 1f
+    }
+
     override fun dispatchDraw(canvas: Canvas) {
         if (trialGeneration >= 0 && !measured && suggestionsStrip.isShown &&
             suggestionsStrip.width > 0 && trialGeneration == LabsStrip.generation && LabsStrip.isActive()) {
@@ -567,7 +598,13 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 val center = wordViews[1]
                 val pending = pendingCorrection()
                 measured = true
-                drawnMask = LabsStrip.drawn(pending)
+                val revealEligible = LabsStrip.measuringReveal && trailingTools && toolbarToken == 0L &&
+                    undoChip == null && !toolbarContainer.isVisible && !isExternalSuggestionVisible &&
+                    !suggestedWords.mIsObsoleteSuggestions && suggestedWords.size() > 1 &&
+                    suggestedWords.mInputStyle == SuggestedWords.INPUT_STYLE_TYPING &&
+                    android.os.Build.VERSION.SDK_INT >= 26 && ValueAnimator.areAnimatorsEnabled()
+                if (LabsStrip.shouldReveal(revealEligible)) revealSuggestions()
+                drawnMask = LabsStrip.drawn(pending, revealEligible)
                 if (LabsStrip.comparing) LabsSuggestionOrder.onStripDrawn(suggestedWords, visible, center.tag as? Int)
             }
         }
@@ -665,6 +702,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     override fun onVisibilityChanged(view: View, visibility: Int) {
         super.onVisibilityChanged(view, visibility)
         if (visibility != VISIBLE) {
+            endSuggestionReveal()
             endToolbarMotion()
             dismissCorrectionUndo()
         }
@@ -697,12 +735,14 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)
         if (visibility != VISIBLE) {
+            endSuggestionReveal()
             endToolbarMotion()
             dismissCorrectionUndo()
         }
     }
 
     override fun onDetachedFromWindow() {
+        endSuggestionReveal()
         endToolbarMotion()
         dismissCorrectionUndo()
         super.onDetachedFromWindow()
@@ -899,6 +939,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     private fun clear() {
+        endSuggestionReveal()
         measureGlide = false
         if (trialGeneration >= 0 || glideRow) {
             glideRow = false

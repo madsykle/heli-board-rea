@@ -503,7 +503,7 @@ class LabsStripTest {
     @Test
     fun everyEnabledCombinationAppliesInEveryFieldByDefault() {
         val trial = StripTrial { error("Everyday mode must never randomise") }
-        for (mask in 0..7) {
+        for (mask in 0 until (1 shl StripFeature.entries.size)) {
             repeat(3) {
                 trial.start(mask)
                 assertEquals(mask, trial.treatment)
@@ -545,12 +545,12 @@ class LabsStripTest {
     @Test
     fun everydayRunsNeverPolluteComparisonCounters() {
         val trial = StripTrial { false }
-        val all = StripFeature.ROLES.bit or StripFeature.WIDTHS.bit or StripFeature.PILL.bit
+        val all = StripFeature.entries.fold(0) { mask, feature -> mask or feature.bit }
         trial.start(all)
         trial.drawn(false)
         trial.drawn(false)
         assertEquals(0L, trial.counts.alwaysOnRuns(StripFeature.PILL))
-        trial.pick(trial.drawn(true), true, 100)
+        trial.pick(trial.drawn(true, revealEligible = true), true, 100)
         trial.nextKey(true, 110)
         trial.commit(true)
         trial.revert()
@@ -570,6 +570,45 @@ class LabsStripTest {
         trial.drawn(true)
         assertEquals(1L, trial.count(StripFeature.ROLES, StripMetric.RUNS, false))
         assertEquals(2L, trial.counts.alwaysOnRuns(StripFeature.ROLES))
+    }
+
+    @Test
+    fun revealCountsOnlyEligibleRowsAndPlaysOncePerRun() {
+        val feature = StripFeature.REVEAL
+        for (animated in listOf(false, true)) {
+            val trial = StripTrial { animated }
+            trial.start(feature.bit, compare = true)
+            assertFalse(trial.shouldReveal(false))
+            assertEquals(0, trial.drawn(false, revealEligible = false))
+            assertEquals(animated, trial.shouldReveal(true))
+            trial.drawn(false, revealEligible = true)
+            trial.edit()
+            assertFalse(trial.shouldReveal(true))
+            trial.pick(trial.drawn(true, revealEligible = true), false, 200)
+            trial.nextKey(true, 400)
+            assertEquals(1L, trial.count(feature, StripMetric.RUNS, animated))
+            assertEquals(1L, trial.count(feature, StripMetric.PICKS, animated))
+            assertEquals(1L, trial.count(feature, StripMetric.DELETES, animated))
+            trial.interrupt()
+            assertEquals(animated, trial.shouldReveal(true))
+            trial.finish()
+            assertFalse(trial.shouldReveal(true))
+        }
+    }
+
+    @Test
+    fun newStripCountersDoNotOverlapPublishedIndices() {
+        val counts = StripCounts()
+        assertEquals(65, counts.base(StripFeature.PILL, true))
+        assertEquals(78, counts.dailyIndex(StripFeature.ROLES))
+        assertEquals(80, counts.dailyIndex(StripFeature.PILL))
+        val indices = mutableSetOf<Int>()
+        for (feature in StripFeature.entries) {
+            assertTrue(indices.add(counts.dailyIndex(feature)))
+            for (on in listOf(false, true)) for (metric in StripMetric.entries)
+                assertTrue(indices.add(counts.base(feature, on) + metric.ordinal))
+        }
+        assertEquals(counts.values.indices.toSet(), indices)
     }
 
     @Test

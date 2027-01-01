@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin
 
+import android.animation.ValueAnimator
 import android.content.Context
+import android.os.Build
 import android.os.SystemClock
 import android.view.inputmethod.EditorInfo
 import androidx.core.content.edit
@@ -61,7 +63,10 @@ object LabsStrip {
         val prefs = context.prefs()
         var mask = 0
         for (feature in StripFeature.entries) {
-            if (prefs.getBoolean(feature.key, false)) mask = mask or feature.bit
+            if (!prefs.getBoolean(feature.key, false)) continue
+            if (feature == StripFeature.REVEAL && (!settings.mColors.refinedDark ||
+                    Build.VERSION.SDK_INT < 26 || !ValueAnimator.areAnimatorsEnabled())) continue
+            mask = mask or feature.bit
         }
         if (mask == 0 || KeyboardTheme.getCurrentColorThemeName(context) != KeyboardTheme.THEME_IOS27)
             return stop()
@@ -96,7 +101,9 @@ object LabsStrip {
     internal val comparing get() = trial.comparing
     internal fun applied(feature: StripFeature) = trial.treatment and feature.bit != 0
 
-    internal fun drawn(pending: Boolean) = trial.drawn(pending)
+    internal val measuringReveal get() = trial.enabled and StripFeature.REVEAL.bit != 0
+    internal fun shouldReveal(eligible: Boolean) = trial.shouldReveal(eligible)
+    internal fun drawn(pending: Boolean, revealEligible: Boolean) = trial.drawn(pending, revealEligible)
     internal fun pick(mask: Int, literal: Boolean) = trial.pick(mask, literal, SystemClock.uptimeMillis())
     internal fun hit(prefix: Int, center: Boolean, any: Boolean) {
         if (isActive()) trial.hit(prefix, center, any)
