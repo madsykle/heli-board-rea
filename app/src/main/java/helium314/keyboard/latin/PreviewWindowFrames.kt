@@ -11,7 +11,9 @@ import androidx.annotation.RequiresApi
 
 /** Main-thread observer for one eligible field. No frame objects leave the callback. */
 @RequiresApi(24)
-internal class PreviewWindowFrames(private val window: Window, private val trial: PreviewTrial) :
+internal class PreviewWindowFrames(
+    private val window: Window, private val trial: PreviewTrial, private val active: () -> Boolean,
+) :
     View.OnAttachStateChangeListener, DisplayManager.DisplayListener, AutoCloseable {
     private val decor = window.decorView
     private val displays = decor.context.getSystemService(DisplayManager::class.java)
@@ -20,7 +22,7 @@ internal class PreviewWindowFrames(private val window: Window, private val trial
     private var listening = false
 
     private val listener = Window.OnFrameMetricsAvailableListener { _, metrics, dropped ->
-        if (listening && decor.isShown && LabsPreview.active()) {
+        if (listening && token == trial.generation && decor.isShown && active()) {
             trial.windowFrame(token, metrics.getMetric(FrameMetrics.TOTAL_DURATION),
                 metrics.getMetric(FrameMetrics.FIRST_DRAW_FRAME) == 0L, hz, dropped)
         }

@@ -713,7 +713,10 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onDestroy() {
-        if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsPreview.INSTANCE.hide(this, true);
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) {
+            LabsPreview.INSTANCE.hide(this, true);
+            LabsKeyRendering.INSTANCE.hide(this, true);
+        }
         if (mCorrectionUndo != null) mCorrectionUndo.finish();
         mClipboardHistoryManager.onDestroy();
         mDictionaryFacilitator.closeDictionaries();
@@ -870,6 +873,7 @@ public class LatinIME extends InputMethodService implements
         if ("labs".equals(BuildConfig.BUILD_TYPE)) {
             LabsGlide.INSTANCE.hide(this, !restarting || editorInfo == null);
             LabsPreview.INSTANCE.hide(this, !restarting || editorInfo == null);
+            LabsKeyRendering.INSTANCE.hide(this, !restarting || editorInfo == null);
             LabsToolbarMotion.INSTANCE.hide(this, !restarting || editorInfo == null);
             LabsDimGo.INSTANCE.hide(this, !restarting || editorInfo == null);
             LabsEmojiNavigation.INSTANCE.hide(this, !restarting || editorInfo == null);
@@ -948,6 +952,7 @@ public class LatinIME extends InputMethodService implements
             LabsStrip.INSTANCE.onFieldChanged(this, currentSettingsValues, editorInfo);
             LabsGlide.INSTANCE.field(this, currentSettingsValues, editorInfo, restarting);
             LabsPreview.INSTANCE.field(this, currentSettingsValues, editorInfo, restarting);
+            LabsKeyRendering.INSTANCE.field(this, currentSettingsValues, editorInfo, restarting);
             LabsToolbarMotion.INSTANCE.field(this, currentSettingsValues, editorInfo, restarting);
             LabsDimGo.INSTANCE.field(this, currentSettingsValues, editorInfo, restarting);
             LabsEmojiNavigation.INSTANCE.field(this, currentSettingsValues, editorInfo, restarting);
@@ -1105,6 +1110,7 @@ public class LatinIME extends InputMethodService implements
         if ("labs".equals(BuildConfig.BUILD_TYPE)) {
             LabsGlide.INSTANCE.hide(this, true);
             LabsPreview.INSTANCE.hide(this, true);
+            LabsKeyRendering.INSTANCE.hide(this, true);
             LabsToolbarMotion.INSTANCE.hide(this, true);
             LabsDimGo.INSTANCE.hide(this, true);
             LabsEmojiNavigation.INSTANCE.hide(this, true);
@@ -1142,6 +1148,7 @@ public class LatinIME extends InputMethodService implements
         if ("labs".equals(BuildConfig.BUILD_TYPE)) {
             LabsGlide.INSTANCE.hide(this, finishingInput);
             LabsPreview.INSTANCE.hide(this, finishingInput);
+            LabsKeyRendering.INSTANCE.hide(this, finishingInput);
             LabsToolbarMotion.INSTANCE.hide(this, finishingInput);
             LabsDimGo.INSTANCE.hide(this, finishingInput);
             LabsEmojiNavigation.INSTANCE.hide(this, finishingInput);

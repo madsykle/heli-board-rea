@@ -33,6 +33,7 @@ import helium314.keyboard.keyboard.internal.KeyVisualAttributes;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
 import helium314.keyboard.latin.BuildConfig;
 import helium314.keyboard.latin.LabsDimGo;
+import helium314.keyboard.latin.LabsKeyRendering;
 import helium314.keyboard.latin.R;
 import helium314.keyboard.latin.common.ColorType;
 import helium314.keyboard.latin.common.Colors;
@@ -67,6 +68,8 @@ public class KeyboardView extends View {
     /** REA fork: the theme's soft key shading, drawn untinted over every keycap; null = none */
     @Nullable
     private final Drawable mKeyShading;
+    @Nullable private final Drawable mBandShading;
+    @Nullable private Drawable mCurrentShading;
     private final float mSpacebarIconWidthRatio;
     private final Rect mKeyBackgroundPadding = new Rect();
     private static final float KET_TEXT_SHADOW_RADIUS_DISABLED = -1.0f;
@@ -137,11 +140,16 @@ public class KeyboardView extends View {
         final SurfaceShading shading = mColors.getSurfaceShading();
         if (shading == null) {
             mKeyShading = null;
+            mBandShading = null;
         } else {
             final float density = getResources().getDisplayMetrics().density;
             final float radius = shading.getKeyCornerRadiusDp() * density;
-            mKeyShading = shading.keyShading(radius, density);
+            mKeyShading = shading.keyShading(radius, density, false);
+            mBandShading = "labs".equals(BuildConfig.BUILD_TYPE) && mColors.getRefinedDark()
+                    && this instanceof MainKeyboardView && LabsKeyRendering.supportedDensity(density)
+                    ? shading.keyShading(radius, density, true) : null;
         }
+        mCurrentShading = mKeyShading;
 
         mSpacebarIconWidthRatio = keyboardViewAttr.getFloat(
                 R.styleable.KeyboardView_spacebarIconWidthRatio, 1.0f);
@@ -259,7 +267,18 @@ public class KeyboardView extends View {
     protected void onDraw(@NonNull final Canvas canvas) {
         super.onDraw(canvas);
         if (canvas.isHardwareAccelerated()) {
-            onDrawKeyboard(canvas);
+            if (mBandShading != null && getKeyboard() != null && LabsKeyRendering.INSTANCE.active()) {
+                mCurrentShading = LabsKeyRendering.INSTANCE.useBand() ? mBandShading : mKeyShading;
+                final long start = System.nanoTime();
+                try {
+                    onDrawKeyboard(canvas);
+                } finally {
+                    mCurrentShading = mKeyShading;
+                    LabsKeyRendering.INSTANCE.draw(System.nanoTime() - start);
+                }
+            } else {
+                onDrawKeyboard(canvas);
+            }
             return;
         }
 
@@ -400,9 +419,9 @@ public class KeyboardView extends View {
         // of their own (the emoji grid) are left alone, and so are the keys whose background is a
         // different shape altogether (the oval action key of the long-press popup, which the design
         // keeps as an oval).
-        if (mKeyShading != null && !keepsAspectRatio && key.getBackgroundType() != Key.BACKGROUND_TYPE_EMPTY) {
-            mKeyShading.setBounds(0, 0, bgWidth, bgHeight);
-            mKeyShading.draw(canvas);
+        if (mCurrentShading != null && !keepsAspectRatio && key.getBackgroundType() != Key.BACKGROUND_TYPE_EMPTY) {
+            mCurrentShading.setBounds(0, 0, bgWidth, bgHeight);
+            mCurrentShading.draw(canvas);
         }
         canvas.translate(-bgX, -bgY);
     }

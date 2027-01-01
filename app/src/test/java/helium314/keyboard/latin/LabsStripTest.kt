@@ -132,6 +132,40 @@ class LabsStripTest {
     }
 
     @Test
+    fun highlightBandNeedsAnExactPixelBoundary() {
+        for (density in listOf(1f, 2f, 3f, 4f))
+            assertTrue(LabsKeyRendering.supportedDensity(density))
+        for (density in listOf(0f, -1f, 1.5f, 2.625f, Float.NaN, Float.POSITIVE_INFINITY))
+            assertFalse(LabsKeyRendering.supportedDensity(density))
+    }
+
+    @Test
+    fun gridTimingsStayInTheirAssignedFieldAndSeparateFromPreviewData() {
+        var tosses = 0
+        val rendering = PreviewTrial { ++tosses == 1 }
+        val previews = PreviewTrial { true }
+        previews.start(false)
+        rendering.gridDraw(50)
+        rendering.start(false)
+        rendering.gridDraw(200)
+        rendering.gridDraw(-1)
+        rendering.stop(false)
+        rendering.gridDraw(500)
+        rendering.start(true)
+        rendering.gridDraw(300)
+        assertEquals(1, tosses)
+        rendering.stop(true)
+        rendering.start(false)
+        rendering.gridDraw(700)
+        assertEquals(2L, rendering.counts[true, PreviewMetric.GRID_DRAWS])
+        assertEquals(500L, rendering.counts[true, PreviewMetric.GRID_NS])
+        assertEquals(1L, rendering.counts[false, PreviewMetric.GRID_DRAWS])
+        assertEquals(700L, rendering.counts[false, PreviewMetric.GRID_NS])
+        assertTrue(rendering.dirty)
+        assertTrue(previews.counts.values.all { it == 0L })
+    }
+
+    @Test
     fun inputTimerIgnoresUntimedAndDismissedPreviewsAndOldFields() {
         val trial = PreviewTrial { true }
         trial.start(false)

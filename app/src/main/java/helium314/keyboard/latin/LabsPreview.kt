@@ -31,7 +31,7 @@ internal enum class PreviewEntrance {
 internal enum class PreviewMetric {
     REUSED, SETUP_US, NEW, NEW_SETUP_US, DRAWN, DRAW_US, MISSED,
     INPUT_MS, INPUT_FAST, INPUT_MID, INPUT_SLOW,
-    WARM, OVER_ONE, OVER_TWO, REPORTS_LOST, MIN_HZ, MAX_HZ
+    WARM, OVER_ONE, OVER_TWO, REPORTS_LOST, MIN_HZ, MAX_HZ, GRID_DRAWS, GRID_NS
 }
 
 internal class PreviewCounts(val values: LongArray = LongArray(2 * PreviewMetric.entries.size)) {
@@ -102,6 +102,13 @@ internal class PreviewTrial(private val toss: () -> Boolean = { Random.nextBoole
         dirty = true
     }
 
+    fun gridDraw(elapsedNs: Long) {
+        if (!active || elapsedNs < 0) return
+        counts.add(single, PreviewMetric.GRID_DRAWS)
+        counts.add(single, PreviewMetric.GRID_NS, elapsedNs)
+        dirty = true
+    }
+
     fun windowFrame(token: Long, durationNs: Long, warm: Boolean, hz: Float, dropped: Int) {
         if (!active || token != generation) return
         if (dropped > 0) {
@@ -164,7 +171,7 @@ object LabsPreview {
         frames = null
         trial.start(restarting)
         if (Build.VERSION.SDK_INT >= 24) {
-            context.window.window?.let { frames = PreviewWindowFrames(it, trial) }
+            context.window.window?.let { frames = PreviewWindowFrames(it, trial, ::active) }
         }
     }
 

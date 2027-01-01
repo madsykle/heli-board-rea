@@ -93,6 +93,12 @@
     <string name="labs_url_compact" translatable="false">Compact</string>
     <string name="labs_url_strip_height" translatable="false">%1$s · %2$d fields · %3$d px</string>
     <string name="labs_url_strip_reset" translatable="false">Reset URL heights</string>
+    <string name="labs_key_render" translatable="false">Faster key highlights</string>
+    <string name="labs_key_render_hint" translatable="false">Try a simpler highlight in Refined dark. Compare average grid draw time and slow frames by field. Requires hardware rendering and whole pixels per dp.</string>
+    <string name="labs_key_render_original" translatable="false">Original</string>
+    <string name="labs_key_render_band" translatable="false">Simple highlight</string>
+    <string name="labs_key_render_result" translatable="false">%1$s · %2$d grid draws · %3$s ms average</string>
+    <string name="labs_key_render_reset" translatable="false">Reset key drawing timings</string>
     <string name="labs_preview_title" translatable="false">Faster key previews</string>
     <string name="labs_preview_hint" translatable="false">With Refined dark and key previews on, skip the extra size calculation. Compare average setup and first draw times. Lower is better.</string>
     <string name="labs_preview_once" translatable="false">One measure</string>
@@ -162,7 +168,7 @@
     <string name="labs_autocorrect_model_no_opinion" translatable="false">Model has no opinion</string>
     <string name="labs_autocorrect_reset" translatable="false">Reset autocorrect counters</string>
     <string name="labs_compare_refinements" translatable="false">Compare refinements by field</string>
-    <string name="labs_compare_refinements_hint" translatable="false">Leave off for consistent previews, toolbar, trackpad, compact URLs and dim Go. Turn on to randomise each enabled option by field and view its separate A/B history.</string>
+    <string name="labs_compare_refinements_hint" translatable="false">Leave off for consistent previews, highlights, toolbar, trackpad, compact URLs and dim Go. Turn on to randomise each enabled option by field and view its separate A/B history.</string>
     <string name="labs_wide_return" translatable="false">Wider Return key</string>
     <string name="labs_wide_return_hint" translatable="false">In Refined dark portrait mode, give Return a quarter of the 123 · emoji · space · Return row. This changes tap areas and leaves less room for space.</string>
     <string name="labs_return_widths" translatable="false">Last Return width estimate · %1$d → %2$d px · reference %3$d px</string>

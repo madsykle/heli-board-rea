@@ -38,6 +38,7 @@ import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.JniUtils
 import helium314.keyboard.latin.LabsAutoCorrectCounters
 import helium314.keyboard.latin.LabsDimGo
+import helium314.keyboard.latin.LabsKeyRendering
 import helium314.keyboard.latin.LabsPreview
 import helium314.keyboard.latin.LabsRelease
 import helium314.keyboard.latin.rateChange
@@ -92,6 +93,7 @@ fun LabsScreen(
     val undo by LabsUndoStats.results.collectAsState()
     val glide by LabsGlide.results.collectAsState()
     val preview by LabsPreview.results.collectAsState()
+    val rendering by LabsKeyRendering.results.collectAsState()
     val urlHeight by LabsUrlStrip.results.collectAsState()
     val trial by LabsTouchOffset.results.collectAsState()
     val touchStats by LabsTouchOffset.stats.collectAsState()
@@ -137,6 +139,7 @@ fun LabsScreen(
         LabsUndoStats.load(ctx)
         LabsGlide.load(ctx)
         LabsPreview.load(ctx)
+        LabsKeyRendering.load(ctx)
         LabsUrlStrip.load(ctx)
         LabsAutoCorrectCounters.load(ctx)
     }
@@ -203,6 +206,7 @@ fun LabsScreen(
                         onCheckedChange = {
                             compareRefinements = it
                             LabsPreview.load(ctx)
+                            LabsKeyRendering.load(ctx)
                             LabsRelease.load(ctx)
                             LabsToolbarMotion.load(ctx)
                             LabsTrackpadFeedback.load(ctx)
@@ -220,6 +224,28 @@ fun LabsScreen(
                 if (preview.values.any { it > 0 }) item {
                     Preference(name = stringResource(R.string.labs_preview_reset),
                         onClick = { LabsPreview.reset(ctx) })
+                }
+                item {
+                    SwitchPreference(name = stringResource(R.string.labs_key_render),
+                        key = LabsKeyRendering.PREF_KEY, default = false,
+                        description = stringResource(R.string.labs_key_render_hint),
+                        onCheckedChange = { if (!it) LabsKeyRendering.disable() })
+                    for (band in listOf(false, true)) {
+                        val draws = rendering[band, PreviewMetric.GRID_DRAWS]
+                        if (draws == 0L) continue
+                        val label = stringResource(if (band) R.string.labs_key_render_band
+                            else R.string.labs_key_render_original)
+                        val mean = rendering[band, PreviewMetric.GRID_NS] / 1_000_000.0 / draws
+                        Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+                            Text(stringResource(R.string.labs_key_render_result, label, draws,
+                                String.format(Locale.US, "%.2f", mean)), style = MaterialTheme.typography.titleSmall)
+                            WindowFrameResults(rendering, band)
+                        }
+                    }
+                }
+                if (rendering.values.any { it > 0 }) item {
+                    Preference(name = stringResource(R.string.labs_key_render_reset),
+                        onClick = { LabsKeyRendering.reset(ctx) })
                 }
                 item { ReleaseControls(compareRefinements) }
                 item { TrackpadFeedbackControls(compareRefinements) }
@@ -674,20 +700,28 @@ private fun PreviewResults(counts: PreviewCounts) {
                 else stringResource(R.string.labs_input_draw,
                     String.format(Locale.US, "%.1f", n(PreviewMetric.INPUT_MS).toDouble() / taps),
                     fast, mid, slow), style = MaterialTheme.typography.bodySmall)
-            if (frames == 0L) {
-                Text(stringResource(R.string.labs_frames_unavailable), style = MaterialTheme.typography.bodySmall)
-            } else {
-                val low = n(PreviewMetric.MIN_HZ)
-                val high = n(PreviewMetric.MAX_HZ)
-                val hz = if (low == high) "$low" else "$low–$high"
-                fun share(metric: PreviewMetric) = String.format(Locale.US, "%.1f%%", 100.0 * n(metric) / frames)
-                Text(stringResource(R.string.labs_frame_budget, frames, hz, share(PreviewMetric.OVER_ONE),
-                    share(PreviewMetric.OVER_TWO)), style = MaterialTheme.typography.bodySmall)
-            }
-            if (dropped > 0) Text(stringResource(R.string.labs_frame_reports, dropped),
-                style = MaterialTheme.typography.bodySmall)
+            WindowFrameResults(counts, single)
         }
     }
+}
+
+@Composable
+private fun WindowFrameResults(counts: PreviewCounts, arm: Boolean) {
+    fun n(metric: PreviewMetric) = counts[arm, metric]
+    val frames = n(PreviewMetric.WARM)
+    val dropped = n(PreviewMetric.REPORTS_LOST)
+    if (frames == 0L) {
+        Text(stringResource(R.string.labs_frames_unavailable), style = MaterialTheme.typography.bodySmall)
+    } else {
+        val low = n(PreviewMetric.MIN_HZ)
+        val high = n(PreviewMetric.MAX_HZ)
+        val hz = if (low == high) "$low" else "$low–$high"
+        fun share(metric: PreviewMetric) = String.format(Locale.US, "%.1f%%", 100.0 * n(metric) / frames)
+        Text(stringResource(R.string.labs_frame_budget, frames, hz, share(PreviewMetric.OVER_ONE),
+            share(PreviewMetric.OVER_TWO)), style = MaterialTheme.typography.bodySmall)
+    }
+    if (dropped > 0) Text(stringResource(R.string.labs_frame_reports, dropped),
+        style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable

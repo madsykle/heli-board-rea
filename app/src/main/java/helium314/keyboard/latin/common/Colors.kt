@@ -512,8 +512,8 @@ data class SurfaceShading(
      * surface, and spreading the highlight over half a keycap is exactly the bevel the design removes.
      * [keyEdgeShade] is honoured too, so a future theme can bring the falloff back; it is 0 today.
      */
-    fun keyShading(cornerRadiusPx: Float, density: Float): Drawable {
-        val highlight = TopEdgeHighlightDrawable(keyTopHighlight, cornerRadiusPx, density)
+    fun keyShading(cornerRadiusPx: Float, density: Float, clipBand: Boolean): Drawable {
+        val highlight = TopEdgeHighlightDrawable(keyTopHighlight, cornerRadiusPx, density, clipBand)
         if (keyEdgeShade == 0) return highlight
         val edge = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
@@ -540,6 +540,7 @@ private class TopEdgeHighlightDrawable(
     colour: Int,
     private val cornerRadiusPx: Float,
     density: Float,
+    private val clipBand: Boolean,
 ) : Drawable() {
     /** one design pixel, and every length in the design maps to dp */
     private val heightPx = density
@@ -551,6 +552,16 @@ private class TopEdgeHighlightDrawable(
 
     override fun draw(canvas: Canvas) {
         val width = bounds.width().toFloat()
+        // The same intersection with an integer-height hairline. Keep the original
+        // antialiased rectangle for fractional densities where clipRect would snap.
+        if (clipBand) {
+            val save = canvas.save()
+            canvas.clipRect(0f, 0f, width, heightPx)
+            canvas.drawRoundRect(0f, 0f, width, bounds.height().toFloat(),
+                cornerRadiusPx, cornerRadiusPx, paint)
+            canvas.restoreToCount(save)
+            return
+        }
         path.reset()
         path.addRoundRect(0f, 0f, width, bounds.height().toFloat(),
             cornerRadiusPx, cornerRadiusPx, Path.Direction.CW)
