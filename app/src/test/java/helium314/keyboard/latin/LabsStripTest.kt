@@ -480,17 +480,44 @@ class LabsStripTest {
                 assertEquals(gap / 2 + LabsDarkStyle.inset(gap / 2, panel, gap), panel - previous)
             }
         }
-        assertEquals(8, LabsDarkStyle.inset(8, 1080, 16))
+        assertEquals(11, LabsDarkStyle.inset(8, 1080, 16))
+        assertEquals(-8, LabsDarkStyle.inset(980, 1080, 16))
+        assertEquals(0, LabsDarkStyle.inset(22, 1080, 44))
+        assertEquals(0, LabsDarkStyle.inset(0, 0, 0))
         assertEquals(0, LabsDarkStyle.inset(540, 1080, 16))
         assertEquals(0, LabsDarkStyle.trimModifier(90, 1080))
         assertEquals(119, 142 - LabsDarkStyle.trimModifier(142, 1080))
     }
 
     @Test
+    fun refinedPortraitFitsTheReferenceWithoutCrossingOddGapCells() {
+        for (gap in listOf(15, 16, 17, 18)) {
+            val panel = 1080
+            val width = 108 - gap
+            repeat(10) { col ->
+                val cell = col * 108
+                val left = cell + gap / 2
+                val right = left + width
+                val start = left + LabsDarkStyle.inset(left, panel, gap)
+                val end = right - LabsDarkStyle.inset(panel - right, panel, gap)
+                assertTrue(start in cell until end && end <= cell + 108)
+                if (col == 0) LabsDarkStyle.measureEdge(panel, left, start, true)
+                LabsDarkStyle.measureCap(panel, width, end - start)
+                if (col == 9) LabsDarkStyle.measureEdge(panel, panel - right, panel - end, false)
+            }
+            assertTrue(LabsDarkStyle.refinedError <= 2)
+            assertTrue(LabsDarkStyle.refinedCapError <= LabsDarkStyle.originalCapError)
+        }
+    }
+
+    @Test
     fun marginComparisonReplacesThePreviousLayout() {
         repeat(2) {
             LabsDarkStyle.measureEdge(1080, 8, 16, first = true)
+            LabsDarkStyle.measureCap(1080, 92, 90)
             LabsDarkStyle.measureEdge(1080, 8, 16, first = false)
+            assertEquals(3, LabsDarkStyle.originalCapError)
+            assertEquals(1, LabsDarkStyle.refinedCapError)
             assertEquals(2, LabsDarkStyle.measuredEdges)
             assertEquals(22, LabsDarkStyle.originalError)
             assertEquals(6, LabsDarkStyle.refinedError)

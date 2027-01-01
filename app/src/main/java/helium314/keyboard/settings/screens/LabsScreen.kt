@@ -325,7 +325,8 @@ fun LabsScreen(
             if (BuildConfig.BUILD_TYPE == "labs" && darkStyle && LabsDarkStyle.measuredEdges == 2) {
                 item {
                     Text(stringResource(R.string.labs_dark_alignment, LabsDarkStyle.originalError,
-                        LabsDarkStyle.refinedError), Modifier.padding(horizontal = 12.dp),
+                        LabsDarkStyle.refinedError, LabsDarkStyle.originalCapError,
+                        LabsDarkStyle.refinedCapError), Modifier.padding(horizontal = 12.dp),
                         style = MaterialTheme.typography.bodySmall)
                 }
             }

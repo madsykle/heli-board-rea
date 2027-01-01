@@ -272,6 +272,7 @@ open class KeyboardBuilder<KP : KeyboardParams>(protected val mContext: Context,
                     val w = mParams.mOccupiedWidth
                     if (keyParams === row.first())
                         LabsDarkStyle.measureEdge(w, key.x, key.drawX, true)
+                    LabsDarkStyle.measureCap(w, key.width, key.drawWidth)
                     if (keyParams === row.last())
                         LabsDarkStyle.measureEdge(w, w - key.x - key.width, w - key.drawX - key.drawWidth, false)
                 }

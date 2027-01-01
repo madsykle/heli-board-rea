@@ -254,7 +254,10 @@ class KeyboardIconsSet private constructor() {
         ) }
 
         private val iconsRefined by lazy {
-            iconsIos27 + (ToolbarKey.EMOJI.name.lowercase(Locale.US) to R.drawable.ic_refined_emoji)
+            iconsIos27 + mapOf(
+                ToolbarKey.EMOJI.name.lowercase(Locale.US) to R.drawable.ic_refined_emoji,
+                NAME_ENTER_KEY to R.drawable.ic_refined_return,
+            )
         }
 
         private val keyboardIconsRounded by lazy { hashMapOf(

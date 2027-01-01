@@ -31,13 +31,16 @@ object LabsDarkStyle {
     const val PILL = 0xFF707073.toInt()
     const val ORIGINAL_PILL = 0x2EFFFFFF
 
-    // The portrait reference has 9 px outer gutters and 58 px modifier caps at 525 px.
-    // Compress towards the centre, stopping within the existing gap on each side.
+    // The reference has 9 px outer gutters at 525 px. Interpolate between the edges
+    // of the outer caps. Only the expanding side needs the half-gap collision limit.
+    private const val GUTTER_RATIO = 9f / 525f
+    private const val CAP_RATIO = 89f / 1080f
+
     @JvmStatic
     fun inset(edge: Int, panel: Int, gap: Int): Int {
-        if (panel <= 0 || gap <= 0) return 0
-        val extra = (panel * 0.01f).coerceAtMost(gap * 0.5f)
-        return (extra * (1f - 2f * edge / panel)).roundToInt()
+        if (gap <= 0 || panel <= gap) return 0
+        val extra = (panel * GUTTER_RATIO - gap * 0.5f).coerceIn(0f, gap * 0.7f)
+        return (extra * (panel - 2f * edge) / (panel - gap)).roundToInt().coerceAtLeast(-(gap / 2))
     }
 
     @JvmStatic
@@ -53,12 +56,25 @@ object LabsDarkStyle {
     internal var measuredEdges = 0
         private set
 
+    internal var originalCapError = 0
+        private set
+    internal var refinedCapError = 0
+        private set
+
+    internal fun measureCap(panel: Int, original: Int, refined: Int) {
+        val target = (panel * CAP_RATIO).roundToInt()
+        originalCapError += abs(original - target)
+        refinedCapError += abs(refined - target)
+    }
+
     internal fun measureEdge(panel: Int, original: Int, refined: Int, first: Boolean) {
-        val target = (panel * 9f / 525f).roundToInt()
+        val target = (panel * GUTTER_RATIO).roundToInt()
         if (first) {
             originalError = 0
             refinedError = 0
             measuredEdges = 0
+            originalCapError = 0
+            refinedCapError = 0
         }
         originalError += abs(original - target)
         refinedError += abs(refined - target)
