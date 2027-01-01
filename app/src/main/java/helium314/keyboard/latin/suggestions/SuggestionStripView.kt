@@ -53,6 +53,7 @@ import helium314.keyboard.latin.LabsStrip
 import helium314.keyboard.latin.LabsToolbarMotion
 import helium314.keyboard.latin.LabsUndoStats
 import helium314.keyboard.latin.autofillFit
+import helium314.keyboard.latin.StripRemoveGesture
 import helium314.keyboard.latin.currentStripAction
 import helium314.keyboard.latin.drawCorrectionPill
 import helium314.keyboard.latin.LabsSuggestionOrder
@@ -885,6 +886,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             if (type == Dictionary.DICTIONARY_USER_TYPED || type == Dictionary.DICTIONARY_HARDCODED)
                 showIcon = false
         }
+        val guardRemoval = BuildConfig.BUILD_TYPE == "labs" && remapped && showIcon
         if (showIcon) {
             val icon = KeyboardIconsSet.instance.getNewDrawable(KeyboardIconsSet.NAME_BIN, context)!!
             Settings.getValues().mColors.setColor(icon, ColorType.REMOVE_SUGGESTION_ICON)
@@ -892,32 +894,54 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             val h = icon.intrinsicHeight
             wordView.setCompoundDrawablesWithIntrinsicBounds(icon, null, null, null)
             wordView.ellipsize = TextUtils.TruncateAt.END
-            val downOk = AtomicBoolean(false)
-            wordView.setOnTouchListener { _, motionEvent ->
-                if (motionEvent.action == MotionEvent.ACTION_UP && downOk.get()) {
-                    val x = motionEvent.x
-                    val y = motionEvent.y
-                    if (0 < x && x < w && 0 < y && y < h) {
-                        removeSuggestion(wordView)
-                        wordView.cancelLongPress()
-                        wordView.isPressed = false
-                        return@setOnTouchListener true
-                    }
-                } else if (motionEvent.action == MotionEvent.ACTION_DOWN) {
-                    val x = motionEvent.x
-                    val y = motionEvent.y
-                    if (0 < x && x < w && 0 < y && y < h) {
-                        downOk.set(true)
+            if (guardRemoval) {
+                val gesture = StripRemoveGesture()
+                val generation = trialGeneration
+                wordView.setOnTouchListener { view, event ->
+                    val left = view.paddingLeft
+                    val top = view.paddingTop + (view.height - view.paddingTop - view.paddingBottom - h) / 2
+                    val inside = event.x >= left && event.x < left + w &&
+                        event.y >= top && event.y < top + h
+                    when (gesture.handle(event.actionMasked, inside)) {
+                        StripRemoveGesture.Result.PASS -> false
+                        StripRemoveGesture.Result.CONSUME -> true
+                        StripRemoveGesture.Result.REMOVE -> {
+                            if (generation == trialGeneration && generation == LabsStrip.generation &&
+                                measured && LabsStrip.isActive() && currentStripAction(
+                                    view.parent === suggestionsStrip, view.isShown, view.isAttachedToWindow)
+                            ) removeSuggestion(wordView)
+                            true
+                        }
                     }
                 }
-                false
+            } else {
+                val downOk = AtomicBoolean(false)
+                wordView.setOnTouchListener { _, motionEvent ->
+                    if (motionEvent.action == MotionEvent.ACTION_UP && downOk.get()) {
+                        val x = motionEvent.x
+                        val y = motionEvent.y
+                        if (0 < x && x < w && 0 < y && y < h) {
+                            removeSuggestion(wordView)
+                            wordView.cancelLongPress()
+                            wordView.isPressed = false
+                            return@setOnTouchListener true
+                        }
+                    } else if (motionEvent.action == MotionEvent.ACTION_DOWN) {
+                        val x = motionEvent.x
+                        val y = motionEvent.y
+                        if (0 < x && x < w && 0 < y && y < h) {
+                            downOk.set(true)
+                        }
+                    }
+                    false
+                }
             }
         }
         if (DebugFlags.DEBUG_ENABLED && (isShowingMoreSuggestionPanel || !showMoreSuggestions())) {
             showSourceDict(wordView)
             return true
         }
-        return showMoreSuggestions()
+        return showMoreSuggestions() || guardRemoval
     }
 
     private fun showMoreSuggestions(): Boolean {

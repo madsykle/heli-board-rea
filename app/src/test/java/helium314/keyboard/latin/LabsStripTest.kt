@@ -2,7 +2,9 @@
 package helium314.keyboard.latin
 
 import android.text.InputType
+import android.view.MotionEvent
 import android.view.inputmethod.EditorInfo
+import helium314.keyboard.latin.StripRemoveGesture.Result
 import helium314.keyboard.latin.utils.ToolbarMode
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -11,6 +13,38 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class LabsStripTest {
+    @Test
+    fun binNeedsOneCompleteTapAndCannotReuseAnEarlierPress() {
+        val gesture = StripRemoveGesture()
+        fun down() = assertEquals(Result.CONSUME, gesture.handle(MotionEvent.ACTION_DOWN, true))
+        fun up() = gesture.handle(MotionEvent.ACTION_UP, true)
+        // The listener is first installed during a long press, after its DOWN.
+        assertEquals(Result.PASS, up())
+        down()
+        assertEquals(Result.REMOVE, up())
+        assertEquals(Result.PASS, up())
+        down()
+        assertEquals(Result.CONSUME, gesture.handle(MotionEvent.ACTION_CANCEL, true))
+        assertEquals(Result.PASS, up())
+        down()
+        assertEquals(Result.PASS, gesture.handle(MotionEvent.ACTION_DOWN, false))
+        assertEquals(Result.PASS, up())
+    }
+
+    @Test
+    fun draggingOffTheBinOrAddingAPointerCannotPickOrRemove() {
+        val gesture = StripRemoveGesture()
+        for (action in listOf(MotionEvent.ACTION_MOVE, MotionEvent.ACTION_POINTER_DOWN)) {
+            assertEquals(Result.CONSUME, gesture.handle(MotionEvent.ACTION_DOWN, true))
+            assertEquals(Result.CONSUME, gesture.handle(action, action == MotionEvent.ACTION_POINTER_DOWN))
+            assertEquals(Result.CONSUME, gesture.handle(MotionEvent.ACTION_UP, true))
+        }
+        assertEquals(Result.CONSUME, gesture.handle(MotionEvent.ACTION_DOWN, true))
+        assertEquals(Result.CONSUME, gesture.handle(MotionEvent.ACTION_UP, false))
+        assertEquals(Result.PASS, gesture.handle(MotionEvent.ACTION_DOWN, false))
+        assertEquals(Result.PASS, gesture.handle(MotionEvent.ACTION_UP, false))
+    }
+
     @Test
     fun dailyRefinementsKeepComparisonHistorySeparateAndFlushBeforeSwitching() {
         var tosses = 0

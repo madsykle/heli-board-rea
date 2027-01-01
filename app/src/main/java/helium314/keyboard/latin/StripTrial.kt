@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin
 
+import android.view.MotionEvent
 import helium314.keyboard.latin.utils.ToolbarMode
 import kotlin.random.Random
 
@@ -14,6 +15,28 @@ internal enum class StripFeature(val key: String) {
 /** A queued action must still belong to the visible card or candidate that received it. */
 internal fun currentStripAction(current: Boolean, shown: Boolean, attached: Boolean) =
     current && shown && attached
+
+/** Once a press starts on the bin, never turn the same gesture into a candidate click. */
+internal class StripRemoveGesture {
+    enum class Result { PASS, CONSUME, REMOVE }
+
+    private var captured = false
+    private var armed = false
+
+    fun handle(action: Int, inside: Boolean): Result {
+        if (action == MotionEvent.ACTION_DOWN) {
+            captured = inside
+            armed = inside
+        }
+        if (!captured) return Result.PASS
+        if (!inside || action == MotionEvent.ACTION_POINTER_DOWN) armed = false
+        if (action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_UP) {
+            captured = false
+            if (action == MotionEvent.ACTION_UP && armed) return Result.REMOVE
+        }
+        return Result.CONSUME
+    }
+}
 
 /** Compare the original fixed reservation with the measured content and close control. */
 internal data class AutofillFit(val originalExcess: Int, val measuredExcess: Int)
