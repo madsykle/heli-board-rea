@@ -5,6 +5,16 @@ import android.view.MotionEvent
 import helium314.keyboard.latin.utils.ToolbarMode
 import kotlin.random.Random
 
+/** Fast start and zero final velocity. Only used by the two opt-in reveal animations. */
+internal object LabsRevealCurve : android.animation.TimeInterpolator {
+    override fun getInterpolation(input: Float): Float {
+        val remaining = 1f - input.coerceIn(0f, 1f)
+        return 1f - remaining * remaining * remaining
+    }
+
+    fun stripStart(correction: Boolean) = if (correction) 0.94f else 0.8f
+}
+
 internal enum class StripFeature(val key: String) {
     ROLES("labs_strip_roles"), WIDTHS("labs_strip_widths"), PILL("labs_strip_pill"),
     REVEAL("labs_strip_reveal");

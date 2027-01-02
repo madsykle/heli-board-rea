@@ -45,6 +45,7 @@ import helium314.keyboard.latin.BuildConfig;
 import helium314.keyboard.latin.LabsEmojiGrid;
 import helium314.keyboard.latin.LabsEmojiNavigation;
 import helium314.keyboard.latin.LabsEmojiReveal;
+import helium314.keyboard.latin.LabsRevealCurve;
 import helium314.keyboard.latin.EmojiEntrance;
 import helium314.keyboard.latin.EmojiGridGeometry;
 import helium314.keyboard.latin.dictionary.Dictionary;
@@ -408,6 +409,7 @@ public final class EmojiPalettesView extends LinearLayout
                 mRevealingGrid = true;
                 mPager.setAlpha(0.78f);
                 mPager.animate().alpha(1f).setDuration(100L)
+                        .setInterpolator(LabsRevealCurve.INSTANCE)
                         .withEndAction(() -> mRevealingGrid = false).start();
             }
         }

@@ -14,6 +14,18 @@ import kotlin.test.assertTrue
 
 class LabsStripTest {
     @Test
+    fun revealIsMonotoneAndPreservesCorrectionContrast() {
+        val curve = LabsRevealCurve
+        assertEquals(0f, curve.getInterpolation(0f))
+        assertEquals(0.875f, curve.getInterpolation(0.5f))
+        assertEquals(1f, curve.getInterpolation(1f))
+        for (i in 1..100)
+            assertTrue(curve.getInterpolation(i / 100f) >= curve.getInterpolation((i - 1) / 100f))
+        assertEquals(0.8f, curve.stripStart(false))
+        assertEquals(0.94f, curve.stripStart(true))
+    }
+
+    @Test
     fun overflowSlidesRemoveOnlyTheStyleShiftAndRespectAccessibility() {
         assertEquals(null, overflowSlideOffset(false, false, -87, 8))
         assertEquals(null, overflowSlideOffset(true, true, -87, 8))

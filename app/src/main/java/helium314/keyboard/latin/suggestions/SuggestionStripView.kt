@@ -50,6 +50,7 @@ import helium314.keyboard.latin.LabsDarkStyle
 import helium314.keyboard.latin.LabsGlide
 import helium314.keyboard.latin.glideSlots
 import helium314.keyboard.latin.LabsStrip
+import helium314.keyboard.latin.LabsRevealCurve
 import helium314.keyboard.latin.LabsToolbarMotion
 import helium314.keyboard.latin.LabsUndoStats
 import helium314.keyboard.latin.autofillFit
@@ -568,9 +569,11 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         wordViews[1].parent === suggestionsStrip && wordViews[1].tag == SuggestedWords.INDEX_OF_AUTO_CORRECTION
 
     private fun revealSuggestions() {
-        val animator = ValueAnimator.ofFloat(0.8f, 1f)
+        val start = LabsRevealCurve.stripStart((wordViews[1] as? CenterSuggestionView)?.showCorrection == true)
+        val animator = ValueAnimator.ofFloat(start, 1f)
+        animator.interpolator = LabsRevealCurve
         suggestionAnimator = animator
-        suggestionsStrip.alpha = 0.8f
+        suggestionsStrip.alpha = start
         animator.duration = 80L
         animator.addUpdateListener {
             if (suggestionAnimator === it) suggestionsStrip.alpha = it.animatedValue as Float
