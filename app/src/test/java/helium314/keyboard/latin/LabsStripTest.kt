@@ -14,6 +14,47 @@ import kotlin.test.assertTrue
 
 class LabsStripTest {
     @Test
+    fun overflowSlidesRemoveOnlyTheStyleShiftAndRespectAccessibility() {
+        assertEquals(null, overflowSlideOffset(false, false, -87, 8))
+        assertEquals(null, overflowSlideOffset(true, true, -87, 8))
+        assertEquals(0, overflowSlideOffset(true, false, -8, 8))
+        val shift = requireNotNull(overflowSlideOffset(true, false, -87, 8))
+        assertEquals(-79, shift)
+        for (row in 1..3) {
+            val release = row * 120 + 60 + 8
+            assertEquals(row - 1, (release + shift - 8) / 120)
+            assertEquals(row, (release - 8) / 120)
+        }
+    }
+
+    @Test
+    fun overflowCellExcludesGapsAndOutsideReleases() {
+        fun inside(x: Int, y: Int) = overflowCellContains(x, y, 10, 120, 300, 110)
+        assertTrue(inside(10, 120))
+        assertTrue(inside(309, 229))
+        assertFalse(inside(310, 170))
+        assertFalse(inside(9, 170))
+        assertFalse(inside(120, 119))
+        assertFalse(inside(120, 230))
+    }
+
+    @Test
+    fun overflowMatchesShareOneDenominatorAndLeaveStripHistoryAlone() {
+        val trial = StripTrial()
+        val before = trial.counts.snapshot()
+        trial.slide(false, true)
+        trial.slide(true, true)
+        trial.slide(true, false)
+        trial.slide(false, false)
+        assertEquals(OverflowCounts(4, 2, 2), trial.counts.overflow)
+        assertTrue(trial.dirty)
+        assertEquals(OverflowCounts(), before.overflow)
+        assertContentEquals(before.values, trial.counts.values)
+        trial.saved()
+        assertFalse(trial.dirty)
+    }
+
+    @Test
     fun binNeedsOneCompleteTapAndCannotReuseAnEarlierPress() {
         val gesture = StripRemoveGesture()
         fun down() = assertEquals(Result.CONSUME, gesture.handle(MotionEvent.ACTION_DOWN, true))

@@ -15,6 +15,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 /** All entry points run on the main thread. Persist aggregates only at lifecycle boundaries. */
 object LabsStrip {
+    const val PREF_OVERFLOW = "labs_overflow_slide"
+    private const val SLIDES = "labs_overflow_slides"
+    private const val ORIGINAL = "labs_overflow_original"
+    private const val ALIGNED = "labs_overflow_aligned"
+    internal var alignOverflow = false
+        private set
     const val PREF_COMPARE = "labs_strip_compare"
     const val COUNTER_PREFIX = "labs_strip_counts_v1_"
     private val trial = StripTrial()
@@ -30,6 +36,8 @@ object LabsStrip {
             val prefs = context.prefs()
             val values = trial.counts.values
             for (i in values.indices) values[i] = prefs.getLong("$COUNTER_PREFIX$i", 0)
+            trial.counts.overflow = OverflowCounts(prefs.getLong(SLIDES, 0),
+                prefs.getLong(ORIGINAL, 0), prefs.getLong(ALIGNED, 0))
             loaded = true
         }
         results.value = trial.counts.snapshot()
@@ -38,6 +46,10 @@ object LabsStrip {
     private fun save(context: Context) {
         if (!trial.dirty) return
         context.prefs().edit {
+            val overflow = trial.counts.overflow
+            putLong(SLIDES, overflow.slides)
+            putLong(ORIGINAL, overflow.original)
+            putLong(ALIGNED, overflow.aligned)
             trial.counts.values.forEachIndexed { i, value -> putLong("$COUNTER_PREFIX$i", value) }
         }
         trial.saved()
@@ -48,7 +60,11 @@ object LabsStrip {
         if (BuildConfig.BUILD_TYPE != "labs") return
         stop()
         trial.counts.values.fill(0)
+        trial.counts.overflow = OverflowCounts()
         context.prefs().edit {
+            remove(SLIDES)
+            remove(ORIGINAL)
+            remove(ALIGNED)
             for (i in trial.counts.values.indices) remove("$COUNTER_PREFIX$i")
         }
         trial.saved()
@@ -68,16 +84,23 @@ object LabsStrip {
                     Build.VERSION.SDK_INT < 26 || !ValueAnimator.areAnimatorsEnabled())) continue
             mask = mask or feature.bit
         }
-        if (mask == 0 || KeyboardTheme.getCurrentColorThemeName(context) != KeyboardTheme.THEME_IOS27)
+        val align = prefs.getBoolean(PREF_OVERFLOW, false)
+        if ((mask == 0 && !align) || KeyboardTheme.getCurrentColorThemeName(context) != KeyboardTheme.THEME_IOS27)
             return stop()
         if (!loaded) load(context)
         val compare = prefs.getBoolean(PREF_COMPARE, false)
-        if (showing && (trial.enabled != mask || trial.comparing != compare)) generation++
+        if (showing && (trial.enabled != mask || trial.comparing != compare || alignOverflow != align)) generation++
+        alignOverflow = align
         trial.start(mask, compare)
         showing = true
     }
 
+    internal fun slide(originalHit: Boolean, alignedHit: Boolean) {
+        if (alignOverflow && isActive()) trial.slide(originalHit, alignedHit)
+    }
+
     fun stop() {
+        alignOverflow = false
         if (showing || trial.enabled != 0) generation++
         showing = false
         trial.finish()

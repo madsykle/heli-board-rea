@@ -312,6 +312,15 @@ fun LabsScreen(
                 }
             }
             item {
+                SwitchPreference(name = stringResource(R.string.labs_overflow_slide),
+                    key = LabsStrip.PREF_OVERFLOW, default = false,
+                    description = stringResource(R.string.labs_overflow_slide_hint),
+                    onCheckedChange = { LabsStrip.stop() })
+                val hits = strip.overflow
+                Text(stringResource(R.string.labs_overflow_slide_hits, hits.slides, hits.original, hits.aligned),
+                    Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.bodySmall)
+            }
+            item {
                 Preference(name = stringResource(R.string.labs_strip_reset),
                     onClick = { LabsStrip.reset(ctx) })
             }

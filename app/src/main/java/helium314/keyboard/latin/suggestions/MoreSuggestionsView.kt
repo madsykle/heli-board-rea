@@ -18,8 +18,12 @@ import helium314.keyboard.keyboard.KeyboardActionListener
 import helium314.keyboard.keyboard.MainKeyboardView
 import helium314.keyboard.keyboard.PopupKeysKeyboardView
 import helium314.keyboard.keyboard.PopupKeysPanel
+import helium314.keyboard.latin.BuildConfig
+import helium314.keyboard.latin.LabsStrip
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.SuggestedWords
+import helium314.keyboard.latin.overflowCellContains
+import helium314.keyboard.latin.overflowSlideOffset
 import helium314.keyboard.latin.suggestions.MoreSuggestions.MoreSuggestionKey
 import helium314.keyboard.latin.utils.Log
 import kotlin.math.abs
@@ -62,6 +66,7 @@ class MoreSuggestionsView @JvmOverloads constructor(
 
     lateinit var gestureDetector: GestureDetector
     private var isInModalMode = false
+    private var originalSlideOffset: Int? = null
 
     // Working variables for onInterceptTouchEvent(MotionEvent) and onTouchEvent(MotionEvent).
     private var needsToTransformTouchEventToHoverEvent = false
@@ -75,6 +80,15 @@ class MoreSuggestionsView @JvmOverloads constructor(
     override fun setKeyboard(keyboard: Keyboard) {
         super.setKeyboard(keyboard)
         isInModalMode = false
+        originalSlideOffset = null
+        if (BuildConfig.BUILD_TYPE == "labs" && trialOwner != null && LabsStrip.alignOverflow &&
+            keyboard is MoreSuggestions) {
+            val words = keyboard.mSuggestedWords
+            val typing = !words.mIsObsoleteSuggestions && words.mInputStyle == SuggestedWords.INPUT_STYLE_TYPING
+            originalSlideOffset = overflowSlideOffset(typing,
+                AccessibilityUtils.instance.isTouchExplorationEnabled, mKeyDetector.getTouchY(0), paddingTop)
+            if (originalSlideOffset != null) useCellCoordinates()
+        }
         // With accessibility mode off, mAccessibilityDelegate is set to null at the above PopupKeysKeyboardView#setKeyboard call.
         // With accessibility mode on, mAccessibilityDelegate is set to a PopupKeysKeyboardAccessibilityDelegate object at the above
         // PopupKeysKeyboardView#setKeyboard call.
@@ -92,7 +106,11 @@ class MoreSuggestionsView @JvmOverloads constructor(
 
     private fun setModalMode() {
         isInModalMode = true
-        // Set vertical correction to zero (Reset popup keys keyboard sliding allowance R.dimen.config_popup_keys_keyboard_slide_allowance).
+        originalSlideOffset = null
+        useCellCoordinates()
+    }
+
+    private fun useCellCoordinates() {
         mKeyDetector.setKeyboard(keyboard, -paddingLeft.toFloat(), -paddingTop.toFloat())
     }
 
@@ -114,6 +132,19 @@ class MoreSuggestionsView @JvmOverloads constructor(
         }
         val owner = trialOwner
         if (owner == null || (isShowingInParent && owner.acceptsTrialPick(suggestedWords))) {
+            originalSlideOffset?.let { shift ->
+                // Ignore gaps and slide allowance outside the panel. Replay the stock shift
+                // on the same detector without changing its state or the selected candidate.
+                val localX = x - paddingLeft
+                val localY = y - paddingTop
+                val cell = keyboard.sortedKeys.firstOrNull {
+                    it is MoreSuggestionKey && overflowCellContains(
+                        localX, localY, it.x, it.y, it.width, it.height)
+                }
+                if (cell != null) {
+                    LabsStrip.slide(mKeyDetector.detectHitKey(x, y + shift) === cell, key === cell)
+                }
+            }
             listener.pickSuggestionManually(suggestedWords.getInfo(index))
         }
         dismissPopupKeysPanel()

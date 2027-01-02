@@ -138,6 +138,19 @@ internal inline fun stripSlots(
     return StripSlots(if (used == slots.size) slots else slots.copyOf(used), next)
 }
 
+/** Detector offsets include view padding. Remove only the style's vertical shift. */
+internal fun overflowSlideOffset(enabled: Boolean, exploring: Boolean, detectorY: Int, padding: Int): Int? =
+    if (enabled && !exploring) detectorY + padding else null
+
+internal fun overflowCellContains(x: Int, y: Int, left: Int, top: Int, width: Int, height: Int) =
+    x >= left && x < left + width && y >= top && y < top + height
+
+/** Compare both detectors against the same visible cell. No labels or coordinates survive. */
+internal data class OverflowCounts(val slides: Long = 0, val original: Long = 0, val aligned: Long = 0) {
+    fun record(originalHit: Boolean, alignedHit: Boolean) = OverflowCounts(
+        slides + 1, original + (if (originalHit) 1 else 0), aligned + (if (alignedHit) 1 else 0))
+}
+
 internal enum class StripMetric {
     FIELDS, RUNS, PICKS, DELETES, LITERALS, CORRECTIONS, REVERTS,
     PREFIX_ONE, CENTER_ONE, ANY_ONE, PREFIX_TWO, CENTER_TWO, ANY_TWO
@@ -159,7 +172,8 @@ internal class StripCounts(val values: LongArray = LongArray(featureSize * Strip
         return feature.ordinal * stride + if (treatment) armSize else 0
     }
 
-    fun snapshot() = StripCounts(values.copyOf())
+    var overflow = OverflowCounts()
+    fun snapshot() = StripCounts(values.copyOf()).also { it.overflow = overflow }
 }
 
 /** Main thread only. No candidate or editor data survives a callback. */
@@ -222,6 +236,11 @@ internal class StripTrial(private val toss: () -> Boolean = { Random.nextBoolean
                 else counts.dailyIndex(feature)
             counts.values[index]++
         }
+        dirty = true
+    }
+
+    fun slide(originalHit: Boolean, alignedHit: Boolean) {
+        counts.overflow = counts.overflow.record(originalHit, alignedHit)
         dirty = true
     }
 
