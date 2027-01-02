@@ -45,6 +45,7 @@ import helium314.keyboard.latin.BuildConfig;
 import helium314.keyboard.latin.LabsEmojiGrid;
 import helium314.keyboard.latin.LabsEmojiNavigation;
 import helium314.keyboard.latin.LabsEmojiReveal;
+import helium314.keyboard.latin.EmojiEntrance;
 import helium314.keyboard.latin.EmojiGridGeometry;
 import helium314.keyboard.latin.dictionary.Dictionary;
 import helium314.keyboard.latin.dictionary.DictionaryFactory;
@@ -401,8 +402,9 @@ public final class EmojiPalettesView extends LinearLayout
         setupSidePadding();
         initDictionaryFacilitator();
         if ("labs".equals(BuildConfig.BUILD_TYPE)) {
-            endGridReveal();
-            if (LabsEmojiReveal.INSTANCE.start(getContext())) {
+            final EmojiEntrance entrance = LabsEmojiReveal.INSTANCE.entrance(getContext());
+            if (entrance != EmojiEntrance.KEEP) endGridReveal();
+            if (entrance == EmojiEntrance.FADE) {
                 mRevealingGrid = true;
                 mPager.setAlpha(0.78f);
                 mPager.animate().alpha(1f).setDuration(100L)
@@ -418,11 +420,18 @@ public final class EmojiPalettesView extends LinearLayout
         mPager.setAlpha(1f);
     }
 
-    @Override
-    protected void onDetachedFromWindow() {
+    private void closeLabsPanel() {
+        if (!"labs".equals(BuildConfig.BUILD_TYPE)) return;
+        LabsEmojiGrid.INSTANCE.close();
+        LabsEmojiNavigation.INSTANCE.close();
         if (mNavigation != null) mNavigation.cancelReveal();
         endGridReveal();
-        if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsEmojiReveal.INSTANCE.close();
+        LabsEmojiReveal.INSTANCE.close();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        closeLabsPanel();
         super.onDetachedFromWindow();
     }
 
@@ -485,23 +494,11 @@ public final class EmojiPalettesView extends LinearLayout
     @Override
     protected void onVisibilityChanged(@NonNull View changedView, int visibility) {
         super.onVisibilityChanged(changedView, visibility);
-        if ("labs".equals(BuildConfig.BUILD_TYPE) && visibility != VISIBLE) {
-            LabsEmojiGrid.INSTANCE.close();
-            LabsEmojiNavigation.INSTANCE.close();
-            if (mNavigation != null) mNavigation.cancelReveal();
-            endGridReveal();
-            LabsEmojiReveal.INSTANCE.close();
-        }
+        if (visibility != VISIBLE) closeLabsPanel();
     }
 
     public void stopEmojiPalettes() {
-        if ("labs".equals(BuildConfig.BUILD_TYPE)) {
-            LabsEmojiGrid.INSTANCE.close();
-            LabsEmojiNavigation.INSTANCE.close();
-            if (mNavigation != null) mNavigation.cancelReveal();
-            endGridReveal();
-            LabsEmojiReveal.INSTANCE.close();
-        }
+        closeLabsPanel();
         if (!initialized) return;
         getRecentsKeyboard().flushPendingRecentKeys();
     }

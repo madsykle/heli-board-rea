@@ -52,6 +52,7 @@ internal class GridTrial(private val toss: () -> Boolean = { Random.nextBoolean(
     var arm: GridArm? = null
         private set
     private var openedAt = -1L
+    private var revealHandled = false
     var dirty = false
         private set
 
@@ -69,6 +70,16 @@ internal class GridTrial(private val toss: () -> Boolean = { Random.nextBoolean(
             dirty = true
         }
         return current != GridArm.ORIGINAL
+    }
+
+    // Setup can repeat while the same panel stays visible, including after its first pick.
+    fun reveal(now: Long, animations: Boolean): EmojiEntrance {
+        if (arm == null) return EmojiEntrance.INSTANT
+        val first = !revealHandled
+        revealHandled = true
+        if (!animations) return EmojiEntrance.INSTANT
+        if (!first) return EmojiEntrance.KEEP
+        return if (open(now)) EmojiEntrance.FADE else EmojiEntrance.INSTANT
     }
 
     fun pick(now: Long) {
@@ -93,6 +104,7 @@ internal class GridTrial(private val toss: () -> Boolean = { Random.nextBoolean(
     }
 
     fun close() {
+        revealHandled = false
         if (openedAt >= 0) arm?.let { totals.record(it, 1) }
         openedAt = -1L
     }
@@ -170,6 +182,8 @@ abstract class EmojiPanelExperiment internal constructor(
         if (!available(context)) return false
         return trial.open(SystemClock.uptimeMillis())
     }
+
+    protected fun reveal(animations: Boolean) = trial.reveal(SystemClock.uptimeMillis(), animations)
 
     protected fun searchStarted() {
         if (showing && !Settings.getValues().mIncognitoModeEnabled) trial.search()

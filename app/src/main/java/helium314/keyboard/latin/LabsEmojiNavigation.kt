@@ -22,11 +22,15 @@ object LabsEmojiNavigation : EmojiPanelExperiment(
     fun search() = searchStarted()
 }
 
+enum class EmojiEntrance { INSTANT, FADE, KEEP }
+
 object LabsEmojiReveal : EmojiPanelExperiment(
     "labs_emoji_reveal", "labs_emoji_reveal_compare", "emoji_reveal_"
 ) {
-    fun start(context: Context) = available(context) && Settings.getValues().mColors.refinedDark &&
-        Build.VERSION.SDK_INT >= 26 && ValueAnimator.areAnimatorsEnabled() && open(context)
+    fun entrance(context: Context): EmojiEntrance {
+        if (!available(context) || !Settings.getValues().mColors.refinedDark) return EmojiEntrance.INSTANT
+        return reveal(Build.VERSION.SDK_INT >= 26 && ValueAnimator.areAnimatorsEnabled())
+    }
 
     fun search() = searchStarted()
 }

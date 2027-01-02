@@ -55,6 +55,49 @@ class LabsEmojiNavigationTest {
     }
 
     @Test
+    fun rebindingPreservesAnExistingFadeAndDoesNotRestartItAfterAPick() {
+        val trial = GridTrial()
+        trial.field(false, false)
+        assertEquals(EmojiEntrance.FADE, trial.reveal(100, true))
+        assertEquals(EmojiEntrance.KEEP, trial.reveal(140, true))
+        trial.pick(610)
+        assertEquals(EmojiEntrance.KEEP, trial.reveal(650, true))
+        assertEquals(1, trial.totals.medianBin(GridArm.DAILY))
+        assertEquals(1L, trial.totals.opened(GridArm.DAILY))
+        trial.close()
+        trial.close()
+        assertEquals(EmojiEntrance.FADE, trial.reveal(700, true))
+        assertEquals(EmojiEntrance.INSTANT, trial.reveal(730, false))
+        assertEquals(EmojiEntrance.KEEP, trial.reveal(760, true))
+        trial.close()
+        assertEquals(2L, trial.totals.opened(GridArm.DAILY))
+        assertEquals(1L, trial.totals.closedEmpty(GridArm.DAILY))
+    }
+
+    @Test
+    fun disabledMotionSkipsBothArmsUntilTheNextOpening() {
+        for (changed in listOf(false, true)) {
+            val trial = GridTrial { changed }
+            val arm = if (changed) GridArm.CHANGED else GridArm.ORIGINAL
+            assertEquals(EmojiEntrance.INSTANT, trial.reveal(0, true))
+            trial.field(true, false)
+            assertEquals(EmojiEntrance.INSTANT, trial.reveal(10, false))
+            assertEquals(EmojiEntrance.KEEP, trial.reveal(20, true))
+            trial.pick(30)
+            trial.close()
+            assertFalse(trial.dirty)
+            assertEquals(if (changed) EmojiEntrance.FADE else EmojiEntrance.INSTANT, trial.reveal(40, true))
+            trial.search()
+            assertEquals(EmojiEntrance.KEEP, trial.reveal(50, true))
+            trial.stop()
+            assertEquals(1L, trial.totals.opened(arm))
+            assertEquals(1L, trial.totals.searches(arm))
+            assertEquals(0L, trial.totals.picked(arm))
+            assertEquals(0L, trial.totals.closedEmpty(arm))
+        }
+    }
+
+    @Test
     fun revealCountsOneOpenAndOutcomeDespiteRepeatedSetupOrClose() {
         var assignments = 0
         val reveal = GridTrial { ++assignments == 1 }
