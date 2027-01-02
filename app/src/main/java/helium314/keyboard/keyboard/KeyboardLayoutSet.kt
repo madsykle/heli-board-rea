@@ -17,6 +17,7 @@ import helium314.keyboard.keyboard.internal.keyboard_parser.LocaleKeyboardInfos
 import helium314.keyboard.latin.AddressArm
 import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.LabsAddress
+import helium314.keyboard.latin.LabsUpstream
 import helium314.keyboard.latin.RichInputMethodManager.Companion.getInstance
 import helium314.keyboard.latin.RichInputMethodSubtype
 import helium314.keyboard.latin.RichInputMethodSubtype.Companion.emojiSubtype
@@ -126,7 +127,7 @@ class KeyboardLayoutSet internal constructor(private val mContext: Context, priv
         var emojiSearchAvailable = false
         internal var addressArm: AddressArm? = null
 
-        // Indicates if the user has enabled the split-layout preference and the required ProductionFlags are enabled.
+        // Part of KeyboardId so unsplit and split rows never share a cached keyboard.
         var isSplitLayoutEnabled = false
     }
 
@@ -173,6 +174,9 @@ class KeyboardLayoutSet internal constructor(private val mContext: Context, priv
         fun build(): KeyboardLayoutSet {
             params.script = params.subtype.locale.script()
             val settings = params.settingsValues
+            params.isSplitLayoutEnabled = BuildConfig.BUILD_TYPE == "labs" && settings != null &&
+                LabsUpstream.splitLayout(settings, params.editorInfo,
+                    params.isSpellChecker || params.internalAction != null)
             params.addressArm = if (BuildConfig.BUILD_TYPE == "labs" && settings != null &&
                 !params.isSpellChecker && params.internalAction == null &&
                 (params.mode == KeyboardMode.URL || params.mode == KeyboardMode.EMAIL))

@@ -348,6 +348,16 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             pseudoTypedWord, suggestionsContainer,
             getNextWordSuggestions(ngramContext, keyboard, inputStyle, settingsValuesForSuggestion), rejected
         )
+        // Capitalization can collapse two glide candidates onto the same visible spelling.
+        // Keep ranking, the pseudo-typed word and any pending capitalization correction intact.
+        val autocorrectCapitalization = addCapitalizedSuggestion && Settings.getValues().mAutoCorrectCapitalizedSuggestion && isCorrectionEnabled && !wordComposer.isCursorFrontOrMiddleOfComposingWord
+        if (BuildConfig.BUILD_TYPE == "labs" && LabsUpstream.glide && !autocorrectCapitalization &&
+            capsMode != CapsMode.OFF && suggestionsContainer.size > 1 &&
+            LabsDarkStyle.allowsField(keyboard.mId.inputType, keyboard.mId.imeOptions)) {
+            val removed = removeGlideDuplicates(suggestionsContainer) { it.mWord }
+            LabsUpstream.glideLists.incrementAndGet()
+            LabsUpstream.glideDuplicates.addAndGet(removed)
+        }
         val suggestionsList = if (SuggestionStripView.DEBUG_SUGGESTIONS && suggestionsContainer.isNotEmpty()) {
             getSuggestionsInfoListWithDebugInfo(suggestionResults.first().mWord, suggestionsContainer)
         } else {
@@ -360,7 +370,6 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             BackgroundGatheringCache.addWord(wordData)
         }
 
-        val autocorrectCapitalization = addCapitalizedSuggestion && Settings.getValues().mAutoCorrectCapitalizedSuggestion && isCorrectionEnabled && !wordComposer.isCursorFrontOrMiddleOfComposingWord
         return SuggestedWords(suggestionsList, suggestionResults.mRawSuggestions, pseudoTypedWordInfo, true,
             autocorrectCapitalization, false, inputStyle, sequenceNumber)
     }

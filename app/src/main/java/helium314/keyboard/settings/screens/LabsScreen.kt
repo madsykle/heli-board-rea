@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.LabsDarkStyle
+import helium314.keyboard.latin.LabsUpstream
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -283,6 +284,35 @@ fun LabsScreen(
                 }
                 item { EmojiGridControls() }
                 item { EmojiNavigationControls() }
+                item { PreferenceCategory(stringResource(R.string.labs_upstream)) }
+                item {
+                    SwitchPreference(name = stringResource(R.string.labs_unique_glide),
+                        key = LabsUpstream.GLIDE, default = false,
+                        description = stringResource(R.string.labs_unique_glide_hint,
+                            LabsUpstream.glideDuplicates.get(), LabsUpstream.glideLists.get()))
+                }
+                item {
+                    SwitchPreference(name = stringResource(R.string.labs_more_recents),
+                        key = LabsUpstream.RECENTS, default = false,
+                        description = stringResource(R.string.labs_more_recents_hint,
+                            LabsUpstream.extraRecents))
+                }
+                item {
+                    SwitchPreference(name = stringResource(R.string.labs_close_target),
+                        key = LabsUpstream.CLOSE, default = false,
+                        description = stringResource(R.string.labs_close_target_hint))
+                    LabsUpstream.closeSize?.let {
+                        Text(stringResource(R.string.labs_close_target_size, it.original, it.width, it.height),
+                            Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                item {
+                    SwitchPreference(name = stringResource(R.string.labs_restore_split),
+                        key = LabsUpstream.SPLIT, default = false,
+                        description = stringResource(R.string.labs_restore_split_hint,
+                            LabsUpstream.restoredSplits),
+                        onCheckedChange = { KeyboardSwitcher.getInstance().setThemeNeedsReload() })
+                }
             }
             item { PreferenceCategory(stringResource(R.string.labs_strip_title)) }
             item {

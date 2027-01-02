@@ -14,6 +14,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import androidx.core.view.doOnLayout
 import androidx.core.view.inputmethod.InputContentInfoCompat
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
@@ -207,7 +208,10 @@ class ClipboardHistoryManager(
             LabsDarkStyle.allowsField(editorInfo.inputType, editorInfo.imeOptions)
         fun icon(key: ToolbarKey) = if (refined) KeyboardIconsSet.instance.getNewDrawable(key.name, latinIME)
             else KeyboardIconsSet.instance.getIconDrawable(key.name.lowercase())
-        fun currentCard() = !refined || (currentStripAction(clipboardSuggestionView === binding.root,
+        val expandClose = BuildConfig.BUILD_TYPE == "labs" && LabsUpstream.close &&
+            !settings.mIncognitoModeEnabled && editorInfo != null &&
+            LabsDarkStyle.allowsField(editorInfo.inputType, editorInfo.imeOptions)
+        fun currentCard() = (!refined && !expandClose) || (currentStripAction(clipboardSuggestionView === binding.root,
             binding.root.isShown, binding.root.isAttachedToWindow) && !Settings.getValues().mIncognitoModeEnabled)
         val clipIcon = icon(ToolbarKey.PASTE)
         val iconSize = if (refined) minOf(textView.lineHeight, 20.dpToPx(textView.resources))
@@ -248,8 +252,23 @@ class ClipboardHistoryManager(
 
         val closeButton = binding.clipboardSuggestionClose
         closeButton.setImageDrawable(icon(ToolbarKey.CLOSE_HISTORY))
-        closeButton.layoutParams.width = textView.lineHeight
-        closeButton.layoutParams.height = textView.lineHeight
+        val original = textView.lineHeight
+        if (expandClose) {
+            val root = binding.root
+            val width = original + root.paddingEnd
+            root.setPaddingRelative(root.paddingStart, root.paddingTop, 0, root.paddingBottom)
+            closeButton.layoutParams.width = width
+            closeButton.layoutParams.height = ViewGroup.LayoutParams.MATCH_PARENT
+            val inset = closeInset(width, minOf(original, 20.dpToPx(textView.resources)))
+            closeButton.setPadding(inset, 0, inset, 0)
+            closeButton.doOnLayout {
+                if (LabsUpstream.close && currentCard())
+                    LabsUpstream.closeSize = CloseSize(original, it.width, it.height)
+            }
+        } else {
+            closeButton.layoutParams.width = original
+            closeButton.layoutParams.height = original
+        }
         closeButton.setOnClickListener { if (currentCard()) removeClipboardSuggestion() }
 
         val colors = latinIME.mSettings.current.mColors

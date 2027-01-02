@@ -200,4 +200,14 @@
     <string name="labs_touch_row_means" translatable="false">Mean dy · control → corrected</string>
     <string name="labs_touch_row_change" translatable="false">%1$s → %2$s px</string>
     <string name="labs_autofill_width" translatable="false">Last autofill row · excess width with old spacing %1$d px · measured %2$d px</string>
+    <string name="labs_upstream" translatable="false">HeliBoard 4.3 trials · session results</string>
+    <string name="labs_unique_glide" translatable="false">Remove duplicate glide suggestions</string>
+    <string name="labs_unique_glide_hint" translatable="false">After capitalization · %1$d duplicates removed across %2$d lists</string>
+    <string name="labs_more_recents" translatable="false">Keep up to 80 recent emoji</string>
+    <string name="labs_more_recents_hint" translatable="false">Last panel · %1$d emoji beyond the usual limit</string>
+    <string name="labs_close_target" translatable="false">Larger clipboard close button</string>
+    <string name="labs_close_target_hint" translatable="false">Tap beside the × to dismiss the suggestion.</string>
+    <string name="labs_close_target_size" translatable="false">Last target · %1$d × %1$d → %2$d × %3$d px</string>
+    <string name="labs_restore_split" translatable="false">Honor split keyboard setting</string>
+    <string name="labs_restore_split_hint" translatable="false">Requires split mode in Appearance. Restored %1$d split layout requests.</string>
 </resources>

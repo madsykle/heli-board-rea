@@ -12,7 +12,9 @@ import androidx.core.graphics.PaintCompat
 import helium314.keyboard.keyboard.Key
 import helium314.keyboard.keyboard.KeyboardElement
 import helium314.keyboard.keyboard.KeyboardLayoutSet
+import helium314.keyboard.latin.LabsUpstream
 import helium314.keyboard.latin.R
+import helium314.keyboard.latin.recentLimit
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.Log
@@ -33,7 +35,8 @@ internal class EmojiCategory(private val context: Context, private val layoutSet
     }
 
     private val prefs = context.prefs()
-    private val maxRecentsKeyCount = context.resources.getInteger(R.integer.config_emoji_keyboard_max_recents_key_count)
+    private val defaultRecents = context.resources.getInteger(R.integer.config_emoji_keyboard_max_recents_key_count)
+    private var maxRecentsKeyCount = defaultRecents
 
     private val categoryTabIconId = IntArray(Category.entries.size) { i ->
         emojiPaletteViewAttr.getResourceId(Category.entries[i].iconAttr, 0)
@@ -58,8 +61,10 @@ internal class EmojiCategory(private val context: Context, private val layoutSet
 
     /** A reused panel can move from an experimental field to an ordinary one. */
     fun configureGrid(seven: Boolean, width: Int): Boolean {
-        val changed = sevenColumns != seven || (seven && gridWidth != width)
+        val limit = recentLimit(LabsUpstream.recents, defaultRecents)
+        val changed = sevenColumns != seven || (seven && gridWidth != width) || limit != maxRecentsKeyCount
         if (!changed) return false
+        maxRecentsKeyCount = limit
         val recentsId = getCategoryKeyboardMapKey(Category.RECENTS, 0)
         val previous = categoryKeyboardMap[recentsId]
         sevenColumns = seven
@@ -146,7 +151,12 @@ internal class EmojiCategory(private val context: Context, private val layoutSet
         return getKeyboard(category, 0)
     }
 
-    fun reloadRecents() = categoryKeyboardMap[getCategoryKeyboardMapKey(Category.RECENTS, 0)]?.loadRecentKeys(categoryKeyboardMap.values)
+    fun reloadRecents() {
+        val grid = categoryKeyboardMap[getCategoryKeyboardMapKey(Category.RECENTS, 0)] ?: return
+        grid.loadRecentKeys(categoryKeyboardMap.values)
+        if (maxRecentsKeyCount > defaultRecents)
+            LabsUpstream.extraRecents = (grid.sortedKeys.size - defaultRecents).coerceAtLeast(0)
+    }
 
     private fun recentsGrid(width: Int) = DynamicGridKeyboard.ofKeyCount(
         prefs, layoutSet.getKeyboard(KeyboardElement.EMOJI_RECENTS),

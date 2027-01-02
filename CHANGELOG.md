@@ -12,6 +12,22 @@ These changes are on the [Labs branch](https://github.com/madsykle/heli-board-re
 The [published 4.2-rea.2 APKs](https://github.com/madsykle/heli-board-rea/releases/tag/4.2-rea.2)
 predate them. Development builds can still display version code 4202.
 
+### Selected HeliBoard 4.3 fixes
+
+Four independent switches under **Advanced → Labs** start off. Results are
+session counts. These are selective ports from [4.3-beta2](https://github.com/HeliBorg/HeliBoard/releases/tag/v4.3-beta2).
+
+- [Glide](https://github.com/HeliBorg/HeliBoard/commit/a37fb339) removes duplicate
+  suggestions after capitalization, preserving the first match. Lists with a
+  pending capitalization correction stay unchanged.
+- [Recent emoji](https://github.com/HeliBorg/HeliBoard/commit/e90a1257) raises
+  the history and grid limits to 80. Returning to the normal limit can trim
+  the saved list on the next emoji pick.
+- [Clipboard](https://github.com/HeliBorg/HeliBoard/commit/cfef63b9) gives the
+  close button a larger tap target within the existing suggestion card.
+- [Split keyboard](https://github.com/HeliBorg/HeliBoard/commit/e1a981be) uses
+  the split mode selected in **Appearance** when building the keyboard.
+
 ### Local learning
 
 - Added **Learn from typing**, off by default. It learns fully typed words and

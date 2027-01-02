@@ -2,6 +2,9 @@
 package helium314.keyboard.keyboard.emoji
 
 import androidx.core.content.edit
+import helium314.keyboard.latin.BuildConfig
+import helium314.keyboard.latin.LabsUpstream
+import helium314.keyboard.latin.recentLimit
 import helium314.keyboard.latin.common.StringUtils
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
@@ -22,7 +25,8 @@ object RecentEmojis {
         val recents = get()
         recents.removeAll { it == emoji }
         recents.add(0, emoji)
-        set(recents.take(MAX_COUNT))
+        val expanded = BuildConfig.BUILD_TYPE == "labs" && LabsUpstream.recents
+        set(recents.take(recentLimit(expanded, MAX_COUNT)))
     }
 
      @JvmStatic
