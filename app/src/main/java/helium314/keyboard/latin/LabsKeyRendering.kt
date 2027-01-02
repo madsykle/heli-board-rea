@@ -43,7 +43,7 @@ object LabsKeyRendering {
         trial.start(restarting)
         frames?.close()
         if (Build.VERSION.SDK_INT >= 24) {
-            frames = ime.window.window?.let { PreviewWindowFrames(it, trial) { trial.gridDrawn && active() } }
+            frames = ime.window.window?.let { PreviewWindowFrames(it, trial) { trial.gridDrawnInWindow && active() } }
         }
     }
 

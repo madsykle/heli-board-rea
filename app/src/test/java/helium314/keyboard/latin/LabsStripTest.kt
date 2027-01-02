@@ -232,7 +232,11 @@ class LabsStripTest {
         val trial = PreviewTrial { true }
         trial.start(false)
         val token = trial.generation
-        for (ms in listOf(-1L, 0L, 8L, 9L, 16L, 17L)) trial.finishFrame(token, true, 40, ms)
+        for (ms in listOf(-1L, 0L, 8L, 9L, 16L, 17L)) {
+            trial.setup(true, 10)
+            trial.finishFrame(token, true, 40, ms)
+        }
+        trial.setup(true, 10)
         trial.finishFrame(token, false, 40, 20)
         trial.start(true)
         trial.finishFrame(token, true, 40, 30)
@@ -247,10 +251,72 @@ class LabsStripTest {
     }
 
     @Test
+    fun hidingBeforeDrawSettlesAllPointersOnceInTheirOriginalArm() {
+        var tosses = 0
+        val trial = PreviewTrial { ++tosses == 1 }
+        trial.start(false)
+        val old = trial.generation
+        trial.setup(false, 10)
+        trial.setup(true, 10)
+        trial.setup(true, 10)
+        trial.finishFrame(old, true, 1200, 5)
+        trial.stop(false)
+        trial.saved()
+        trial.stop(false)
+        trial.finishFrame(old, false, 1400)
+        assertFalse(trial.dirty)
+        trial.start(true)
+        assertEquals(1, tosses)
+        trial.setup(true, 10)
+        trial.finishFrame(old, true, 1800, 30)
+        trial.start(false) // Direct field replacement without an intervening hide.
+        assertFalse(trial.single)
+        assertEquals(1L, trial.counts[true, PreviewMetric.DRAWN])
+        assertEquals(3L, trial.counts[true, PreviewMetric.MISSED])
+        assertEquals(5L, trial.counts[true, PreviewMetric.INPUT_MS])
+        trial.setup(false, 20)
+        trial.finishFrame(trial.generation, true, 1300, 6)
+        trial.finishFrame(trial.generation, false, 1500)
+        trial.stop(true)
+        assertEquals(1L, trial.counts[false, PreviewMetric.DRAWN])
+        assertEquals(0L, trial.counts[false, PreviewMetric.MISSED])
+    }
+
+    @Test
+    fun reattachingRejectsOldWindowReportsWithoutReassigningTheField() {
+        val trial = PreviewTrial { true }
+        trial.start(false)
+        val first = trial.beginWindow()
+        trial.gridDraw(10)
+        trial.setup(true, 10)
+        val press = trial.generation
+        val second = trial.beginWindow()
+        assertFalse(trial.gridDrawnInWindow)
+        trial.gridDraw(20)
+        assertTrue(trial.gridDrawnInWindow)
+        trial.windowFrame(first, 90_000_000, true, 120f, 5)
+        trial.windowFrame(second, 10_000_000, true, 60f, 0)
+        trial.finishFrame(press, false, 1000)
+        trial.stop(false)
+        trial.start(true)
+        assertFalse(trial.gridDrawnInWindow)
+        trial.windowFrame(second, 90_000_000, true, 120f, 5)
+        trial.gridDraw(30)
+        fun n(metric: PreviewMetric) = trial.counts[true, metric]
+        assertEquals(1L, n(PreviewMetric.GRID_FIELDS))
+        assertEquals(3L, n(PreviewMetric.GRID_DRAWS))
+        assertEquals(1L, n(PreviewMetric.WARM))
+        assertEquals(0L, n(PreviewMetric.OVER_ONE))
+        assertEquals(0L, n(PreviewMetric.REPORTS_LOST))
+        assertEquals(60L, n(PreviewMetric.MAX_HZ))
+        assertEquals(1L, n(PreviewMetric.MISSED))
+    }
+
+    @Test
     fun warmFramesUseTheActiveRateAndSeparateDroppedReports() {
         val trial = PreviewTrial { false }
         trial.start(false)
-        val token = trial.generation
+        val token = trial.beginWindow()
         fun n(metric: PreviewMetric) = trial.counts[false, metric]
         trial.windowFrame(token, 90_000_000, false, 60f, 2)
         trial.windowFrame(token, -1, true, 60f, 0)

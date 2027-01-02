@@ -58,6 +58,10 @@ internal class PreviewCounts(val values: LongArray = LongArray(2 * PreviewMetric
 internal class PreviewTrial(private val toss: (PreviewCounts) -> Boolean = { Random.nextBoolean() }) {
     val counts = PreviewCounts()
     private var assigned = false
+    private var pendingPreviews = 0L
+    private var windowGeneration = 0L
+    var gridDrawnInWindow = false
+        private set
     var gridDrawn = false
         private set
     var single = false
@@ -70,6 +74,7 @@ internal class PreviewTrial(private val toss: (PreviewCounts) -> Boolean = { Ran
         private set
 
     fun start(restarting: Boolean) {
+        finishPendingPreviews()
         if (!restarting || !assigned) {
             single = toss(counts)
             gridDrawn = false
@@ -77,23 +82,36 @@ internal class PreviewTrial(private val toss: (PreviewCounts) -> Boolean = { Ran
         assigned = true
         active = true
         generation++
+        beginWindow()
     }
 
     fun stop(finished: Boolean) {
+        finishPendingPreviews()
         active = false
         if (finished) assigned = false
         generation++
     }
 
+    // The IME can finish the field before the view dismisses its balloons. Charge
+    // these misses to the old arm before changing the assignment or invalidating callbacks.
+    private fun finishPendingPreviews() {
+        if (pendingPreviews == 0L) return
+        counts.add(single, PreviewMetric.MISSED, pendingPreviews)
+        pendingPreviews = 0L
+        dirty = true
+    }
+
     fun setup(reused: Boolean, elapsedNs: Long) {
         if (!active || elapsedNs < 0) return
+        pendingPreviews++
         counts.add(single, if (reused) PreviewMetric.REUSED else PreviewMetric.NEW)
         counts.add(single, if (reused) PreviewMetric.SETUP_US else PreviewMetric.NEW_SETUP_US, elapsedNs / 1000)
         dirty = true
     }
 
     fun finishFrame(token: Long, drawn: Boolean, elapsedNs: Long, inputMs: Long = -1) {
-        if (!active || token != generation || elapsedNs < 0) return
+        if (!active || token != generation || elapsedNs < 0 || pendingPreviews == 0L) return
+        pendingPreviews--
         counts.add(single, if (drawn) PreviewMetric.DRAWN else PreviewMetric.MISSED)
         if (drawn) counts.add(single, PreviewMetric.DRAW_US, elapsedNs / 1000)
         if (drawn && inputMs >= 0) {
@@ -109,6 +127,7 @@ internal class PreviewTrial(private val toss: (PreviewCounts) -> Boolean = { Ran
 
     fun gridDraw(elapsedNs: Long) {
         if (!active || elapsedNs < 0) return
+        gridDrawnInWindow = true
         if (!gridDrawn) {
             counts.add(single, PreviewMetric.GRID_FIELDS)
             gridDrawn = true
@@ -118,8 +137,14 @@ internal class PreviewTrial(private val toss: (PreviewCounts) -> Boolean = { Ran
         dirty = true
     }
 
-    fun windowFrame(token: Long, durationNs: Long, warm: Boolean, hz: Float, dropped: Int) {
-        if (!active || token != generation) return
+    // A reattached surface needs a fresh grid draw, but still belongs to the same field.
+    fun beginWindow(): Long {
+        gridDrawnInWindow = false
+        return ++windowGeneration
+    }
+
+    fun windowFrame(window: Long, durationNs: Long, warm: Boolean, hz: Float, dropped: Int) {
+        if (!active || window != windowGeneration) return
         if (dropped > 0) {
             counts.add(single, PreviewMetric.REPORTS_LOST, dropped.toLong())
             dirty = true

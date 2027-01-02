@@ -19,14 +19,7 @@ internal class PreviewWindowFrames(
     private val displays = decor.context.getSystemService(DisplayManager::class.java)
     private val token = trial.generation
     private var hz = 0f
-    private var listening = false
-
-    private val listener = Window.OnFrameMetricsAvailableListener { _, metrics, dropped ->
-        if (listening && token == trial.generation && decor.isShown && active()) {
-            trial.windowFrame(token, metrics.getMetric(FrameMetrics.TOTAL_DURATION),
-                metrics.getMetric(FrameMetrics.FIRST_DRAW_FRAME) == 0L, hz, dropped)
-        }
-    }
+    private var listener: Window.OnFrameMetricsAvailableListener? = null
 
     init {
         decor.addOnAttachStateChangeListener(this)
@@ -34,21 +27,28 @@ internal class PreviewWindowFrames(
     }
 
     override fun onViewAttachedToWindow(view: View) {
-        if (listening || !view.isHardwareAccelerated || token != trial.generation) return
+        if (listener != null || !view.isHardwareAccelerated || token != trial.generation) return
         val handler = Handler(Looper.getMainLooper())
         hz = view.display?.refreshRate ?: 0f
+        val surface = trial.beginWindow()
+        val observer = Window.OnFrameMetricsAvailableListener { _, metrics, dropped ->
+            if (listener != null && token == trial.generation && decor.isShown && active()) {
+                trial.windowFrame(surface, metrics.getMetric(FrameMetrics.TOTAL_DURATION),
+                    metrics.getMetric(FrameMetrics.FIRST_DRAW_FRAME) == 0L, hz, dropped)
+            }
+        }
         try {
-            window.addOnFrameMetricsAvailableListener(listener, handler)
+            window.addOnFrameMetricsAvailableListener(observer, handler)
         } catch (_: IllegalStateException) {
             // Some IME windows have no hardware renderer during a surface change.
             return
         }
-        listening = true
+        listener = observer
         displays?.registerDisplayListener(this, handler)
     }
 
     override fun onDisplayChanged(id: Int) {
-        if (listening && decor.display?.displayId == id) hz = decor.display?.refreshRate ?: 0f
+        if (listener != null && decor.display?.displayId == id) hz = decor.display?.refreshRate ?: 0f
     }
 
     override fun onDisplayRemoved(id: Int) {
@@ -58,11 +58,11 @@ internal class PreviewWindowFrames(
     override fun onDisplayAdded(id: Int) = Unit
 
     override fun onViewDetachedFromWindow(view: View) {
-        if (!listening) return
-        listening = false
+        val observer = listener ?: return
+        listener = null
         displays?.unregisterDisplayListener(this)
         try {
-            window.removeOnFrameMetricsAvailableListener(listener)
+            window.removeOnFrameMetricsAvailableListener(observer)
         } catch (_: IllegalArgumentException) {
             // The detached renderer may already have discarded its observers.
         } catch (_: IllegalStateException) {
