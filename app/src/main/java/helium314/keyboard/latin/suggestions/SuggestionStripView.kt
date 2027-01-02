@@ -55,6 +55,7 @@ import helium314.keyboard.latin.LabsUndoStats
 import helium314.keyboard.latin.autofillFit
 import helium314.keyboard.latin.StripRemoveGesture
 import helium314.keyboard.latin.currentStripAction
+import helium314.keyboard.latin.remainingStripCandidates
 import helium314.keyboard.latin.drawCorrectionPill
 import helium314.keyboard.latin.LabsSuggestionOrder
 import helium314.keyboard.latin.StripFeature
@@ -128,6 +129,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     constructor(context: Context, attrs: AttributeSet?) : this(context, attrs, R.attr.suggestionStripViewStyle)
 
     interface Listener {
+        fun isCurrentStripComposition(words: SuggestedWords): Boolean
         fun pickSuggestionManually(word: SuggestedWordInfo?)
         fun onCodeInput(primaryCode: Int, x: Int, y: Int, isKeyRepeat: Boolean)
         fun removeSuggestion(word: String?)
@@ -807,9 +809,18 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         return true
     }
 
+    internal fun acceptsTrialPick(words: SuggestedWords): Boolean =
+        words === suggestedWords && trialGeneration >= 0 && trialGeneration == LabsStrip.generation &&
+            measured && LabsStrip.isActive() && listener.isCurrentStripComposition(words)
+
+    private fun currentTrialView(view: View) =
+        currentStripAction(view.parent === suggestionsStrip, view.isShown, view.isAttachedToWindow) &&
+            acceptsTrialPick(suggestedWords)
+
     override fun onClick(view: View) {
-        dismissCorrectionUndo()
         val tag = view.tag
+        if (trialGeneration >= 0 && tag is Int && !currentTrialView(view)) return
+        dismissCorrectionUndo()
         if (tag is ToolbarKey) {
             onClickToolbarKey(view) { listener.onCodeInput(it, Constants.SUGGESTION_STRIP_COORDINATE, Constants.SUGGESTION_STRIP_COORDINATE, false) }
             return
@@ -825,9 +836,6 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 return
             }
             if (trialGeneration >= 0) {
-                if (trialGeneration != LabsStrip.generation || !LabsStrip.isActive() ||
-                    !measured || !currentStripAction(view.parent === suggestionsStrip,
-                        view.isShown, view.isAttachedToWindow)) return
                 val literal = if (suggestedWords.mWillAutoCorrect) {
                     tag == 0 || (tag == 2 && suggestedWords.getWord(tag)
                         .equals(suggestedWords.getWord(0), ignoreCase = true))
@@ -875,10 +883,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     @SuppressLint("ClickableViewAccessibility") // no need for View#performClick, we only return false mostly anyway
     private fun onLongClickSuggestion(wordView: TextView): Boolean {
-        if (trialGeneration >= 0 && (trialGeneration != LabsStrip.generation ||
-                !LabsStrip.isActive() || !measured || wordView.tag !is Int ||
-                !currentStripAction(wordView.parent === suggestionsStrip, wordView.isShown,
-                    wordView.isAttachedToWindow))) return true
+        if (trialGeneration >= 0 && (wordView.tag !is Int || !currentTrialView(wordView))) return true
         var showIcon = true
         if (wordView.tag is Int) {
             val index = wordView.tag as Int
@@ -886,7 +891,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             if (type == Dictionary.DICTIONARY_USER_TYPED || type == Dictionary.DICTIONARY_HARDCODED)
                 showIcon = false
         }
-        val guardRemoval = BuildConfig.BUILD_TYPE == "labs" && remapped && showIcon
+        val guardRemoval = BuildConfig.BUILD_TYPE == "labs" && trialGeneration >= 0 && showIcon
         if (showIcon) {
             val icon = KeyboardIconsSet.instance.getNewDrawable(KeyboardIconsSet.NAME_BIN, context)!!
             Settings.getValues().mColors.setColor(icon, ColorType.REMOVE_SUGGESTION_ICON)
@@ -906,10 +911,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                         StripRemoveGesture.Result.PASS -> false
                         StripRemoveGesture.Result.CONSUME -> true
                         StripRemoveGesture.Result.REMOVE -> {
-                            if (generation == trialGeneration && generation == LabsStrip.generation &&
-                                measured && LabsStrip.isActive() && currentStripAction(
-                                    view.parent === suggestionsStrip, view.isShown, view.isAttachedToWindow)
-                            ) removeSuggestion(wordView)
+                            if (generation == trialGeneration && generation >= 0) removeSuggestion(wordView)
                             true
                         }
                     }
@@ -948,8 +950,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         if (suggestedWords.size() <= startIndexOfMoreSuggestions) {
             return false
         }
+        val trialOwner = if (trialGeneration >= 0) this else null
+        if (trialOwner != null && !acceptsTrialPick(suggestedWords)) return false
         if (!moreSuggestionsView.show(
-                suggestedWords, startIndexOfMoreSuggestions, moreSuggestionsContainer, layoutHelper, this
+                suggestedWords, startIndexOfMoreSuggestions, moreSuggestionsContainer, layoutHelper, this, trialOwner
         ))
             return false
         dismissCorrectionUndo()
@@ -974,25 +978,36 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     private fun removeSuggestion(wordView: TextView) {
-        val word = if (remapped) {
+        val trial = trialGeneration >= 0
+        if (trial && !currentTrialView(wordView)) return
+        val row = suggestedWords
+        val word = if (trial) {
             val index = wordView.tag as? Int ?: return
-            suggestedWords.getWord(index)
+            row.getWord(index)
         } else wordView.text.toString()
         listener.removeSuggestion(word)
         moreSuggestionsView.dismissPopupKeysPanel()
-        // show suggestions, but without the removed word
-        val suggestedWordInfos = ArrayList<SuggestedWordInfo>()
-        for (i in 0..<suggestedWords.size()) {
-            val info = suggestedWords.getInfo(i)
-            if (info.word != word) suggestedWordInfos.add(info)
+        if (trial) {
+            // This is a display-only copy. Space still uses the engine's original correction.
+            val filtered = remainingStripCandidates(row.size(), word, row.mWillAutoCorrect,
+                LabsStrip.applied(StripFeature.ROLES), row::getInfo) { it.word }
+            if (row.mWillAutoCorrect && !filtered.correcting) LabsStrip.edit()
+            val display = SuggestedWords(filtered.candidates, null, row.typedWordInfo, row.mTypedWordValid,
+                filtered.correcting, row.mIsObsoleteSuggestions, row.mInputStyle, row.mSequenceNumber)
+            setSuggestions(display, direction != 1, trialRow = true)
+        } else {
+            val suggestedWordInfos = ArrayList<SuggestedWordInfo>()
+            for (i in 0..<suggestedWords.size()) {
+                val info = suggestedWords.getInfo(i)
+                if (info.word != word) suggestedWordInfos.add(info)
+            }
+            suggestedWords.mRawSuggestions?.removeFirst { it.word == word }
+            val newSuggestedWords = SuggestedWords(
+                suggestedWordInfos, suggestedWords.mRawSuggestions, suggestedWords.typedWordInfo, suggestedWords.mTypedWordValid,
+                suggestedWords.mWillAutoCorrect, suggestedWords.mIsObsoleteSuggestions, suggestedWords.mInputStyle, suggestedWords.mSequenceNumber
+            )
+            setSuggestions(newSuggestedWords, direction != 1)
         }
-        suggestedWords.mRawSuggestions?.removeFirst { it.word == word }
-
-        val newSuggestedWords = SuggestedWords(
-            suggestedWordInfos, suggestedWords.mRawSuggestions, suggestedWords.typedWordInfo, suggestedWords.mTypedWordValid,
-            suggestedWords.mWillAutoCorrect, suggestedWords.mIsObsoleteSuggestions, suggestedWords.mInputStyle, suggestedWords.mSequenceNumber
-        )
-        setSuggestions(newSuggestedWords, direction != 1)
         if (!trailingTools || !toolbarContainer.isVisible) suggestionsStrip.isVisible = true
 
         // Show the toolbar if no suggestions are left and the "Auto show toolbar" setting is enabled

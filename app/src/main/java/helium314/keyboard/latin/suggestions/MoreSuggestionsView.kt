@@ -53,6 +53,7 @@ class MoreSuggestionsView @JvmOverloads constructor(
         }
     }
 
+    private var trialOwner: SuggestionStripView? = null
     lateinit var listener: SuggestionStripView.Listener
     lateinit var mainKeyboardView: MainKeyboardView
 
@@ -111,13 +112,16 @@ class MoreSuggestionsView @JvmOverloads constructor(
             Log.e(TAG, "Selected suggestion has an illegal index: $index")
             return
         }
-        listener.pickSuggestionManually(suggestedWords.getInfo(index))
+        val owner = trialOwner
+        if (owner == null || (isShowingInParent && owner.acceptsTrialPick(suggestedWords))) {
+            listener.pickSuggestionManually(suggestedWords.getInfo(index))
+        }
         dismissPopupKeysPanel()
     }
 
     internal fun show(
         suggestedWords: SuggestedWords, fromIndex: Int, container: View,
-        layoutHelper: SuggestionStripLayoutHelper, parentView: View
+        layoutHelper: SuggestionStripLayoutHelper, parentView: View, trialOwner: SuggestionStripView?
     ): Boolean {
         val maxWidth = parentView.width - container.paddingLeft - container.paddingRight
         val parentKeyboard = mainKeyboardView.keyboard ?: return false
@@ -126,6 +130,7 @@ class MoreSuggestionsView @JvmOverloads constructor(
             (maxWidth * layoutHelper.mMinMoreSuggestionsWidth).toInt(),
             layoutHelper.maxMoreSuggestionsRow, parentKeyboard
         ).build()
+        this.trialOwner = trialOwner
         setKeyboard(keyboard)
         container.measure(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 

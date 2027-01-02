@@ -1686,9 +1686,7 @@ public class LatinIME extends InputMethodService implements
                 // We should clear the contextual strip if there is no suggestion from dictionaries.
                 || noSuggestionsFromDictionaries) {
             final boolean trialRow = "labs".equals(BuildConfig.BUILD_TYPE)
-                    && LabsStrip.INSTANCE.isActive() && mInputLogic.isComposingWord()
-                    && suggestedWords.mTypedWordInfo != null
-                    && suggestedWords.mTypedWordInfo.getWord().equals(mInputLogic.getTypedWord());
+                    && LabsStrip.INSTANCE.isActive() && isCurrentStripComposition(suggestedWords);
             mSuggestionStripView.setSuggestions(suggestedWords,
                     mRichImm.getCurrentSubtype().isRtlSubtype(), trialRow, liveGlide);
             // Auto hide the toolbar if dictionary suggestions are available
@@ -1727,6 +1725,14 @@ public class LatinIME extends InputMethodService implements
 
     // Called from {@link SuggestionStripView} through the {@link SuggestionStripView#Listener}
     // interface
+    @Override
+    public boolean isCurrentStripComposition(final SuggestedWords words) {
+        final SuggestedWordInfo typed = words.mTypedWordInfo;
+        return typed != null && StripTrialKt.currentStripComposition(
+                typed == mInputLogic.mSuggestedWords.mTypedWordInfo, typed.getWord(),
+                mInputLogic.isComposingWord() ? mInputLogic.getTypedWord() : null);
+    }
+
     @Override
     public void pickSuggestionManually(final SuggestedWordInfo suggestionInfo) {
         if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsDimGo.INSTANCE.edit(false);

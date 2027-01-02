@@ -695,6 +695,55 @@ class LabsStripTest {
     }
 
     @Test
+    fun stripActionsRequireTheSameEntryAndUnchangedComposition() {
+        assertTrue(currentStripComposition(true, "te", "te"))
+        assertFalse(currentStripComposition(false, "te", "te"))
+        assertFalse(currentStripComposition(true, "te", "tes"))
+        assertFalse(currentStripComposition(true, "te", "Te"))
+        assertFalse(currentStripComposition(true, "te", null))
+        assertFalse(currentStripComposition(true, "", ""))
+        assertFalse(currentStripComposition(true, null, null))
+    }
+
+    private fun without(words: List<String>, removed: String, correcting: Boolean = true,
+                        roles: Boolean = true) =
+        remainingStripCandidates(words.size, removed, correcting, roles, words::get) { it }
+
+    @Test
+    fun removingAlternativeRetainsTheOverrideAndActualCorrection() {
+        val words = listOf("tst", "test", "Tst", "toast", "tent")
+        val result = without(words, "toast")
+        assertTrue(result.correcting)
+        assertEquals(listOf("tst", "test", "Tst", "tent"), result.candidates)
+        val row = slots(*result.candidates.toTypedArray(), correcting = result.correcting)
+        assertContentEquals(intArrayOf(2, 1, 3), row.indices)
+        assertEquals(listOf("tst", "test", "Tst", "toast", "tent"), words)
+    }
+
+    @Test
+    fun removingCorrectionCannotHighlightAnAlternativeOrPromoteTheOverride() {
+        val result = without(listOf("tst", "test", "Tst", "tent", "test"), "test")
+        assertFalse(result.correcting)
+        assertEquals(listOf("tst", "tent"), result.candidates)
+        val row = slots(*result.candidates.toTypedArray(), correcting = result.correcting)
+        assertContentEquals(intArrayOf(0, 1, -1), row.indices)
+        val capitalized = without(listOf("test", "Test", "testing"), "Test")
+        assertFalse(capitalized.correcting)
+        assertEquals(listOf("test", "testing"), capitalized.candidates)
+    }
+
+    @Test
+    fun removalPreservesTheTypedEntryEvenWhenTheDictionaryHasTheSameWord() {
+        val result = without(listOf("te", "te", "te"), "te", correcting = false)
+        assertEquals(listOf("te"), result.candidates)
+        assertFalse(result.correcting)
+        assertContentEquals(intArrayOf(0, -1, -1), slots(*result.candidates.toTypedArray()).indices)
+        val control = without(listOf("tst", "test", "Tst"), "test", roles = false)
+        assertFalse(control.correcting)
+        assertEquals(listOf("tst", "Tst"), control.candidates)
+    }
+
+    @Test
     fun correctionBindsTheActualOverrideAndLeavesEngineOrderAlone() {
         val words = arrayOf("tst", "test", "Tst", "toast", "tent")
         val original = words.copyOf()

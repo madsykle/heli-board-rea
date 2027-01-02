@@ -16,6 +16,32 @@ internal enum class StripFeature(val key: String) {
 internal fun currentStripAction(current: Boolean, shown: Boolean, attached: Boolean) =
     current && shown && attached
 
+/** A filtered row retains the engine's typed entry. A later composition does not. */
+internal fun currentStripComposition(sameEntry: Boolean, displayed: String?, composing: String?) =
+    sameEntry && !displayed.isNullOrEmpty() && displayed == composing
+
+internal class RemainingStrip<T>(val candidates: ArrayList<T>, val correcting: Boolean)
+
+/** Filter the display copy only. Keep index zero even for a dictionary-backed literal. */
+internal inline fun <T> remainingStripCandidates(
+    size: Int, removed: String, correcting: Boolean, roles: Boolean,
+    info: (Int) -> T, word: (T) -> String,
+): RemainingStrip<T> {
+    val remaining = ArrayList<T>(size)
+    val typed = info(0)
+    remaining.add(typed)
+    val lostCorrection = correcting && size > 1 && word(info(1)) == removed
+    for (i in 1 until size) {
+        val candidate = info(i)
+        val text = word(candidate)
+        if (text == removed) continue
+        // Do not promote the override copy into the centre when its correction disappears.
+        if (roles && lostCorrection && i == 2 && text.equals(word(typed), ignoreCase = true)) continue
+        remaining.add(candidate)
+    }
+    return RemainingStrip(remaining, correcting && size > 1 && !lostCorrection)
+}
+
 /** Once a press starts on the bin, never turn the same gesture into a candidate click. */
 internal class StripRemoveGesture {
     enum class Result { PASS, CONSUME, REMOVE }
