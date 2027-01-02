@@ -868,6 +868,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     private void onStartInputInternal(EditorInfo editorInfo, boolean restarting) {
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsLearning.INSTANCE.endField();
         if (mCorrectionUndo != null) mCorrectionUndo.finish();
         finishGlidePreview(false);
         if ("labs".equals(BuildConfig.BUILD_TYPE)) {
@@ -943,7 +944,7 @@ public class LatinIME extends InputMethodService implements
         }
         // Labs-only: a new field never inherits previous-word context or a half-typed word.
         LabsShadowEval.INSTANCE.onFieldChanged(this, currentSettingsValues);
-        LabsSuggestionOrder.INSTANCE.onFieldChanged(this, currentSettingsValues, restarting);
+        LabsSuggestionOrder.INSTANCE.onFieldChanged(this, currentSettingsValues, restarting, editorInfo);
         LabsSpaceTrackpad.INSTANCE.onFieldChanged(this);
         // Cache eligibility and the touch trial switch before any pointer input.
         LabsTouchOffset.INSTANCE.onFieldChanged(this, currentSettingsValues, editorInfo);
@@ -1105,6 +1106,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     void onFinishInputInternal() {
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsLearning.INSTANCE.endField();
         if (mCorrectionUndo != null) mCorrectionUndo.finish();
         finishGlidePreview(false);
         if ("labs".equals(BuildConfig.BUILD_TYPE)) {
@@ -1790,6 +1792,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void removeSuggestion(final String word) {
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) LabsLearning.INSTANCE.forget(word);
         mDictionaryFacilitator.removeWord(word);
     }
 

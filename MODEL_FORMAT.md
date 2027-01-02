@@ -20,6 +20,36 @@ model from a source you trust. It can reveal personal vocabulary and phrases.
 Export writes a copy to the destination you choose. Deleting the loaded model
 does not delete your source or exported copies. Keep those files private.
 
+## Learning from typing in Labs
+
+**Advanced → Labs → Learn from typing** is off by default. It needs personalised
+dictionaries and a text field that permits suggestions and learning. It skips
+incognito, password, email and URL fields. A regular chat field can still
+contain sensitive information. Turn learning off before typing private text.
+
+| Model suggestion order | What the learner does |
+| --- | --- |
+| Off | Pauses learning and learned completions. |
+| A-B test | Learns in the background. The original comparison keeps its existing suggestions. |
+| On | Offers learned completions while typing. Space and autocorrection keep their usual behaviour. |
+
+The learner counts fully typed words and adjacent pairs after a short delay.
+The first occurrence can be stored. A pair needs two occurrences before the
+second word can be suggested after one letter. A word alone needs four
+occurrences and a prefix of at least two letters. The most recently used
+2,048 words and 4,096 pairs fit in private app storage. Older entries can be
+evicted. Neither the local file nor its counters are part of the model export.
+
+The hit counts replay the same one- and two-letter opportunities before adding
+the answer to the learner. Original uses the imported prediction with the
+keyboard as fallback. Adaptive adds local completions. Changed counts differing
+first choices. These estimates measure matches against fully typed words.
+A live selection or correction does not train the learner.
+
+Turning learning off keeps its file. **Clear learned words and pairs** deletes
+the file and these comparison counters. It leaves the imported model and
+HeliBoard dictionaries alone.
+
 ## Version 1 format
 
 Use literal tabs between fields. Each marker occupies its own line, except

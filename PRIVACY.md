@@ -12,6 +12,7 @@ data handling policies.
 | Clipboard | History, file retention and clipboard suggestions are enabled by default. The default history retention setting is ten minutes. Review clipboard settings and pinned items if you copy passwords or verification codes. |
 | Dictionaries | Personalised dictionaries are enabled by default. Learning can retain words locally. Adding words to the personal dictionary automatically is off by default. |
 | Labs counters | Measurements use aggregate counts and timings. Comparisons can persist across sessions and model changes. Reset controls clear the counters they name. |
+| Learn from typing | Off by default in Labs. When enabled, a private no-backup file stores up to 2,048 distinct words and 4,096 adjacent pairs with counts. Even a single occurrence can be stored. Clear these separately in Labs. |
 | Personal model | A model is optional. Labs imports a copy into private no-backup storage. The file itself contains vocabulary and sequence counts. Exporting it creates a separate copy at your chosen destination. |
 | Crash reports | A crash can produce a local report. Inspect it for sensitive details before sharing it. |
 

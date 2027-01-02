@@ -49,6 +49,8 @@ import helium314.keyboard.latin.LabsUrlStrip
 import helium314.keyboard.latin.PreviewCounts
 import helium314.keyboard.latin.PreviewMetric
 import helium314.keyboard.latin.LabsKeyBoost
+import helium314.keyboard.latin.LabsLearning
+import helium314.keyboard.settings.dialogs.ConfirmationDialog
 import helium314.keyboard.latin.LabsShadowEval
 import helium314.keyboard.latin.LabsShadowEval.Metric
 import helium314.keyboard.latin.LabsShadowEval.ModelStatus
@@ -80,7 +82,7 @@ import java.util.Locale
  * and the prediction shadow evaluation.
  *
  * The screen is only reachable from Advanced settings when [LabsKeyBoost.isLabsBuild] is true.
- * Counters are aggregate integers; no typed text, word or key code is recorded.
+ * Measurement counters are separate from the optional private vocabulary.
  */
 @Composable
 fun LabsScreen(
@@ -133,6 +135,7 @@ fun LabsScreen(
         LabsKeyBoost.load(ctx)
         LabsShadowEval.load(ctx)
         LabsSuggestionOrder.load(ctx)
+        LabsLearning.load(ctx)
         LabsSpaceTrackpad.load(ctx)
         LabsTouchOffset.load(ctx)
         LabsStrip.load(ctx)
@@ -493,6 +496,7 @@ fun LabsScreen(
                 )
             }
             item { OrderComparison(orderStats) }
+            if (BuildConfig.BUILD_TYPE == "labs") item { LearningControls() }
             item {
                 OrderStatsGroup(
                     title = R.string.labs_order_off_prefix1,
@@ -652,6 +656,34 @@ private fun signedChange(value: Double?): String = when {
     value == 0.0 -> "0.0"
     kotlin.math.abs(value) < 0.05 -> if (value > 0) "↑ <0.1" else "↓ <0.1"
     else -> String.format(Locale.US, "%+.1f", value)
+}
+
+@Composable
+private fun LearningControls() {
+    val ctx = LocalContext.current
+    val stats by LabsLearning.results.collectAsState()
+    var confirm by remember { mutableStateOf(false) }
+    Column {
+        SwitchPreference(name = stringResource(R.string.labs_learning_title), key = LabsLearning.PREF,
+            default = false, description = stringResource(R.string.labs_learning_hint),
+            onCheckedChange = { if (!it) LabsLearning.disable() })
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.labs_learning_size, stats.vocabulary, stats.phrases),
+                style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.labs_learning_scores, stats.evaluated, stats.baseline,
+                stats.adaptive, stats.changed), style = MaterialTheme.typography.bodyMedium)
+            if (stats.error) Text(stringResource(R.string.labs_learning_error),
+                color = MaterialTheme.colorScheme.error)
+        }
+        Preference(name = stringResource(R.string.labs_learning_clear), onClick = { confirm = true })
+    }
+    if (confirm) ConfirmationDialog(
+        onDismissRequest = { confirm = false },
+        onConfirmed = { LabsLearning.clear(ctx) },
+        title = { Text(stringResource(R.string.labs_learning_clear)) },
+        content = { Text(stringResource(R.string.labs_learning_confirm)) },
+        confirmButtonText = stringResource(R.string.labs_learning_delete))
 }
 
 @Composable

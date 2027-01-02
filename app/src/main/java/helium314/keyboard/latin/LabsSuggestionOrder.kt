@@ -3,6 +3,7 @@ package helium314.keyboard.latin
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.view.inputmethod.EditorInfo
 import androidx.core.content.edit
 import helium314.keyboard.latin.SuggestedWords.SuggestedWordInfo
 import helium314.keyboard.latin.settings.SettingsValues
@@ -34,7 +35,7 @@ import kotlin.random.Random
  * HeliBoard's own order before the model touched it.
  *
  * Counters are aggregate integers only. Typed words, suggestions, previous words and n-grams are
- * held in memory only and are never logged or persisted. Counter writes are batched off the input
+ * held transiently here. Opt-in vocabulary learning has its own private store. Writes are off the input
  * path; the touch path only changes in-memory integers.
  */
 object LabsSuggestionOrder {
@@ -151,7 +152,7 @@ object LabsSuggestionOrder {
     }
 
     /** Called when a new editor or text field starts. */
-    fun onFieldChanged(context: Context, settingsValues: SettingsValues, restarting: Boolean) {
+    fun onFieldChanged(context: Context, settingsValues: SettingsValues, restarting: Boolean, editor: EditorInfo) {
         if (!isLabsBuild) return
         val app = context.applicationContext
         appContext = app
@@ -160,6 +161,7 @@ object LabsSuggestionOrder {
         val modeChanged = newMode != mode
         mode = newMode
         val eligible = newMode != MODE_OFF && isEligible(settingsValues)
+        LabsLearning.field(app, settingsValues, editor, eligible)
         val keepField = restarting && fieldActive && !modeChanged && lastModeForField == newMode
         clearWord(clearContext = !keepField)
         if (!eligible) {
@@ -191,6 +193,7 @@ object LabsSuggestionOrder {
         }
         val modeChanged = newMode != mode
         mode = newMode
+        if (modeChanged) LabsLearning.endField()
         if (newMode == MODE_OFF) {
             fieldActive = false
             lastModeForField = null
@@ -231,6 +234,7 @@ object LabsSuggestionOrder {
         if (words.mInputStyle != SuggestedWords.INPUT_STYLE_TYPING) return
         val suggestionTypedWord = words.getTypedWordInfo()?.getWord() ?: return
         if (!suggestionTypedWord.equals(currentTyped, ignoreCase = true)) return
+        LabsLearning.capture(prefixLength, words)
         // The counters compare against the same scope in which ordering could run: a previous
         // committed word and a loaded model. An off-arm field is still measured this way.
         if (contextWords.isEmpty() || !LabsShadowEval.isModelLoaded()) return
@@ -321,7 +325,10 @@ object LabsSuggestionOrder {
 
     /** A backspace means the word is no longer strictly left to right. */
     fun onBackspace() {
-        if (isLabsBuild) LabsStrip.edit()
+        if (isLabsBuild) {
+            LabsStrip.edit()
+            LabsLearning.interrupt()
+        }
         if (!isLabsBuild || !fieldActive) return
         wordValid = false
     }
@@ -329,6 +336,7 @@ object LabsSuggestionOrder {
     /** A cursor reset or a fully deleted word abandons the composing word. */
     fun onWordInvalidated() {
         if (!isLabsBuild) return
+        LabsLearning.interrupt()
         LabsStrip.endRun()
         clearWord(clearContext = false)
     }
@@ -338,6 +346,8 @@ object LabsSuggestionOrder {
         settingsValues: SettingsValues,
         typedWord: String,
         committedWord: String,
+        commitType: Int,
+        separator: String?,
     ) {
         if (!isLabsBuild || !fieldActive) return
         if (!isEligible(settingsValues)) {
@@ -349,6 +359,8 @@ object LabsSuggestionOrder {
                 currentTyped == typedWord &&
                 isOrderingWord(typedWord) &&
                 isOrderingWord(committedWord)
+        LabsLearning.commit(settingsValues, typedWord, committedWord, commitType, separator,
+            validWord, contextWords)
         if (validWord) {
             countPrefix(1, firstSeen, firstReal, firstVisible, committedWord)
             countPrefix(2, secondSeen, secondReal, secondVisible, committedWord)
@@ -371,6 +383,7 @@ object LabsSuggestionOrder {
     /** Called when the input view is hidden. */
     fun onKeyboardHidden() {
         if (!isLabsBuild) return
+        LabsLearning.endField()
         fieldActive = false
         lastModeForField = null
         clearWord(clearContext = true)
@@ -400,9 +413,9 @@ object LabsSuggestionOrder {
         if (typedWord.isEmpty() || typedWord != currentTyped || !wordValid || !isOrderingWord(typedWord)) {
             return null
         }
-        if (contextWords.isEmpty() || !isEligible(settingsValues) || !LabsShadowEval.isModelLoaded()) {
-            return null
-        }
+        if (!isEligible(settingsValues)) return null
+        val learned = LabsLearning.predict(settingsValues, mode, typedWord)
+        if (learned == null && (contextWords.isEmpty() || !LabsShadowEval.isModelLoaded())) return null
 
         val realIndices = ArrayList<Int>()
         var index = 1 // index 0 is always the typed-word slot and is never touched
@@ -414,7 +427,7 @@ object LabsSuggestionOrder {
         }
         if (realIndices.isEmpty()) return null
 
-        val modelWord = LabsShadowEval.predictForOrdering(typedWord, contextWords) ?: return null
+        val modelWord = learned ?: LabsShadowEval.predictForOrdering(typedWord, contextWords) ?: return null
         if (modelWord.equals(typedWord, ignoreCase = true)) return null
         val modelInfo = transformModelWord(modelWord)
         val displayWord = modelInfo.getWord()
@@ -488,7 +501,7 @@ object LabsSuggestionOrder {
     }
 
     /** The shadow evaluation's definition of a real suggestion slot. */
-    private fun isRealSuggestion(info: SuggestedWordInfo): Boolean =
+    internal fun isRealSuggestion(info: SuggestedWordInfo): Boolean =
         when (info.getKind()) {
             SuggestedWordInfo.KIND_TYPED,
             SuggestedWordInfo.KIND_APP_DEFINED,

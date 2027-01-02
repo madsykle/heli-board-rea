@@ -2536,7 +2536,8 @@ public final class InputLogic {
                 settingsValues, typedWordForShadow, chosenWord, commitType, separatorCommit);
         // Labs-only: evaluate the finished word in the background; no typed text is persisted.
         LabsShadowEval.INSTANCE.onWordCommitted(settingsValues, typedWordForShadow, chosenWord, commitType);
-        LabsSuggestionOrder.INSTANCE.onWordCommitted(settingsValues, typedWordForShadow, chosenWord);
+        LabsSuggestionOrder.INSTANCE.onWordCommitted(settingsValues, typedWordForShadow, chosenWord,
+                commitType, separatorCommit ? separatorString : null);
         if (DebugFlags.DEBUG_ENABLED) {
             long runTimeMillis = SystemClock.elapsedRealtime() - startTimeMillis;
             Log.d(TAG, "commitChosenWord() : " + runTimeMillis + " ms to run "

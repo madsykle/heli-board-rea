@@ -57,6 +57,15 @@
     <string name="labs_shadow_heli_hits" translatable="false">HeliBoard top-1 hits</string>
     <string name="labs_shadow_reset" translatable="false">Reset shadow counters</string>
 
+    <string name="labs_learning_title" translatable="false">Learn from typing</string>
+    <string name="labs_learning_hint" translatable="false">Save words and adjacent pairs on this device. Requires personalised dictionaries. Model suggestion order On uses them for completions. A-B test learns in the background. Off pauses learning.</string>
+    <string name="labs_learning_size" translatable="false">%1$d words · %2$d pairs saved locally</string>
+    <string name="labs_learning_scores" translatable="false">First-choice hits across %1$d prefixes\nOriginal %2$d · Adaptive %3$d · Changed %4$d</string>
+    <string name="labs_learning_error" translatable="false">Could not read or save the learning file. Check available storage before clearing it.</string>
+    <string name="labs_learning_clear" translatable="false">Clear learned words and pairs</string>
+    <string name="labs_learning_confirm" translatable="false">Delete the local learning file and its counters? Your imported model and keyboard dictionaries will stay. Turn off learning to stop saving new words.</string>
+    <string name="labs_learning_delete" translatable="false">Delete</string>
+
     <string name="labs_section_model_order" translatable="false">Model suggestion order</string>
     <string name="labs_model_suggestion_order" translatable="false">Model suggestion order</string>
     <string name="labs_model_suggestion_order_off" translatable="false">Off</string>
