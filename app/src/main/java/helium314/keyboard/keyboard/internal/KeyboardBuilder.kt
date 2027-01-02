@@ -135,6 +135,8 @@ open class KeyboardBuilder<KP : KeyboardParams>(protected val mContext: Context,
         var maxWidthBeforeSpacer = 0f
         var maxWidthAfterSpacer = 0f
         for (row in keysInRows) {
+            // Imported layouts may have an empty row or a row with only a space key.
+            val reference = row.firstOrNull { !it.isSpacer && it.mCode != Constants.CODE_SPACE } ?: continue
             val y = row.first().yPos // all have the same y, so this is fine
             val relativeWidthSum = row.sumOf { it.mWidth } // sum up relative widths
             val spacer = KeyParams.newSpacer(mParams, spacerRelativeWidth)
@@ -144,7 +146,7 @@ open class KeyboardBuilder<KP : KeyboardParams>(protected val mContext: Context,
             val indexOfProperSpace = row.indexOfFirst { key ->
                 // should work reasonably with customizable layouts, where space key might be completely different:
                 // "normal" width space keys are ignored, and the possibility of space being first in row is considered
-                key.mCode == Constants.CODE_SPACE && key.mWidth > row.first { !it.isSpacer && it.mCode != Constants.CODE_SPACE }.mWidth * 1.5f
+                key.mCode == Constants.CODE_SPACE && key.mWidth > reference.mWidth * 1.5f
             }
             if (indexOfProperSpace >= 0) {
                 val spaceLeft = row[indexOfProperSpace]

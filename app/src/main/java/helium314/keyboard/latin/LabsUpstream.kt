@@ -31,11 +31,14 @@ object LabsUpstream {
     internal var restoredSplits = 0
         private set
 
-    fun endField() {
+    /** Return whether a visible layout or suggestion may still need to be replaced. */
+    fun endField(): Boolean {
+        val active = glide || recents || close || split
         glide = false
         recents = false
         close = false
         split = false
+        return active
     }
 
     fun field(context: Context, settings: SettingsValues, editor: EditorInfo) {
@@ -49,7 +52,7 @@ object LabsUpstream {
     }
 
     private fun eligible(settings: SettingsValues, editor: EditorInfo) =
-        editor.inputType != 0 && touchFieldEligible(settings.mIncognitoModeEnabled,
+        upstreamEligible(settings.mIncognitoModeEnabled,
             settings.mInputAttributes.mIsPasswordField, settings.mInputAttributes.mNoLearning,
             editor.inputType, editor.imeOptions)
 
@@ -65,6 +68,10 @@ object LabsUpstream {
     }
 }
 
+internal fun upstreamEligible(incognito: Boolean, password: Boolean, noLearning: Boolean,
+                             inputType: Int, imeOptions: Int) = inputType != 0 &&
+    touchFieldEligible(incognito, password, noLearning, inputType, imeOptions)
+
 internal fun restoreSplit(enabled: Boolean, requested: Boolean, special: Boolean) =
     enabled && requested && !special
 
@@ -74,7 +81,7 @@ internal fun recentLimit(expanded: Boolean, original: Int) =
     if (expanded) LabsUpstream.MAX_RECENTS else original
 
 // Reuse the trailing inset so the text and paste icon keep exactly their old space.
-internal fun closeInset(width: Int, maxGlyph: Int) = (width - maxGlyph).coerceAtLeast(0).let { (it + 1) / 2 }
+internal fun closeInset(width: Int, maxGlyph: Int) = (width - maxGlyph + 1).coerceAtLeast(0) / 2
 
 /** Keep the winning object and its metadata, even when two differently cased words now match. */
 internal inline fun <T> removeGlideDuplicates(items: MutableList<T>, label: (T) -> String): Int {

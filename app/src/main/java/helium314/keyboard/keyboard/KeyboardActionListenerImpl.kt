@@ -19,6 +19,7 @@ import helium314.keyboard.latin.AudioAndHapticFeedbackManager
 import helium314.keyboard.latin.EmojiAltPhysicalKeyDetector
 import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.LabsTrackpadFeedback
+import helium314.keyboard.latin.LabsUpstream
 import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.RichInputMethodManager
 import helium314.keyboard.latin.common.Constants
@@ -110,7 +111,10 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
             KeyCode.TOGGLE_INCOGNITO_MODE -> {
                 val wasDark = settings.current.mColors.refinedDark
                 settings.toggleAlwaysIncognitoMode()
-                if (wasDark != settings.current.mColors.refinedDark) {
+                // The toolbar toggle can change privacy without restarting the input field.
+                val stopTrials = BuildConfig.BUILD_TYPE == "labs" && settings.current.mIncognitoModeEnabled &&
+                    LabsUpstream.endField()
+                if (stopTrials || wasDark != settings.current.mColors.refinedDark) {
                     latinIME.mHandler.post { keyboardSwitcher.setThemeNeedsReload() }
                 }
                 BackgroundGatheringCache.clear()

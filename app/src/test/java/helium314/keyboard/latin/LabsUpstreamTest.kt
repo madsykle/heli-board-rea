@@ -50,9 +50,12 @@ class LabsUpstreamTest {
     @Test
     fun privacyGateUsesCurrentEditorFlags() {
         val text = InputType.TYPE_CLASS_TEXT
-        assertTrue(touchFieldEligible(false, false, false, text, 0))
-        assertFalse(touchFieldEligible(false, false, false, text, EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING))
-        assertFalse(touchFieldEligible(false, false, false, text or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, 0))
-        assertFalse(touchFieldEligible(true, false, false, text, 0))
+        assertTrue(upstreamEligible(false, false, false, text, 0))
+        assertFalse(upstreamEligible(false, false, false, 0, 0))
+        assertFalse(upstreamEligible(false, false, true, text, 0))
+        assertFalse(upstreamEligible(false, true, false, text, 0))
+        assertFalse(upstreamEligible(false, false, false, text, EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING))
+        assertFalse(upstreamEligible(false, false, false, text or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, 0))
+        assertFalse(upstreamEligible(true, false, false, text, 0))
     }
 }
