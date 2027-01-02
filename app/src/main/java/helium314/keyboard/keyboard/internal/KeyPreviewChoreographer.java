@@ -50,6 +50,10 @@ public final class KeyPreviewChoreographer {
     // preview.
     private final HashMap<Key,KeyPreviewView> mShowingKeyPreviewViews = new HashMap<>();
 
+    public void clearRefinedPreviews(final boolean detached) {
+        if (mRelease != null) mRelease.clear(mShowingKeyPreviewViews, detached);
+    }
+
     private final KeyPreviewDrawParams mParams;
 
     public KeyPreviewChoreographer(final KeyPreviewDrawParams params) {

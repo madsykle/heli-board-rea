@@ -500,10 +500,21 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         installPreviewPlacerView();
     }
 
+    private void resetTransientVisuals(final boolean detached) {
+        // A completed trackpad fade no longer has an animator, but the labels are still hidden.
+        if ("labs".equals(BuildConfig.BUILD_TYPE) && mHideKeyTopVisuals) {
+            setKeyTopVisualsHidden(false);
+        }
+        if ("labs".equals(BuildConfig.BUILD_TYPE) && mColors.getRefinedDark()) {
+            mKeyPreviewChoreographer.clearRefinedPreviews(detached);
+        } else {
+            mKeyPreviewChoreographer.cancelRelease();
+        }
+    }
+
     @Override
     protected void onDetachedFromWindow() {
-        if (mTrackpadFade != null) setKeyTopVisualsHidden(false);
-        mKeyPreviewChoreographer.cancelRelease();
+        resetTransientVisuals(true);
         super.onDetachedFromWindow();
         mDrawingPreviewPlacerView.removeAllViews();
     }
@@ -672,7 +683,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     }
 
     public void cancelAllOngoingEvents() {
-        mKeyPreviewChoreographer.cancelRelease();
+        resetTransientVisuals(false);
         mTimerHandler.cancelAllMessages();
         PointerTracker.setReleasedKeyGraphicsToAllKeys();
         mGestureFloatingTextDrawingPreview.dismissGestureFloatingPreviewText();
@@ -682,14 +693,12 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     }
 
     public void closing() {
-        if (mTrackpadFade != null) setKeyTopVisualsHidden(false);
         cancelAllOngoingEvents();
         mPopupKeysKeyboardCache.clear();
     }
 
     public void onHideWindow() {
-        if (mTrackpadFade != null) setKeyTopVisualsHidden(false);
-        mKeyPreviewChoreographer.cancelRelease();
+        resetTransientVisuals(false);
         onDismissPopupKeysPanel();
         final MainKeyboardAccessibilityDelegate accessibilityDelegate = mAccessibilityDelegate;
         if (accessibilityDelegate != null

@@ -33,9 +33,13 @@ internal class ReleaseTrial(private val toss: () -> Boolean = { Random.nextBoole
         assigned = true
     }
 
-    fun stop(finished: Boolean) {
+    fun interruptMotion() {
         finish(running, false)
         pending = -1L
+    }
+
+    fun stop(finished: Boolean) {
+        interruptMotion()
         active = false
         if (finished) assigned = false
     }
@@ -125,8 +129,15 @@ object LabsRelease {
         if (!trial.active) return false
         val settings = Settings.getValues()
         if (settings.mIncognitoModeEnabled || !settings.mColors.refinedDark ||
-            !settings.mKeyPreviewPopupOn || Build.VERSION.SDK_INT < 26 || !ValueAnimator.areAnimatorsEnabled()) {
+            !settings.mKeyPreviewPopupOn || Build.VERSION.SDK_INT < 26) {
             disable()
+            return false
+        }
+        // System motion may be toggled without a field change. Drop the pending
+        // delete window, but keep the original assignment if motion resumes.
+        if (!ValueAnimator.areAnimatorsEnabled()) {
+            cancel?.run()
+            trial.interruptMotion()
             return false
         }
         return true

@@ -21,6 +21,7 @@ internal class TrackpadTrial(private val toss: () -> Boolean = { Random.nextBool
     val totals = LongArray(TrackpadOption.entries.size * 6)
     private var enabled = 0
     private var applied = 0
+    private var holdMask = 0
     private var held = false
     private var moved = false
     private var reversed = false
@@ -39,9 +40,11 @@ internal class TrackpadTrial(private val toss: () -> Boolean = { Random.nextBool
     }
 
     fun active() = enabled != 0
-    fun uses(option: TrackpadOption) = held && applied and option.bit != 0
-    fun begin() {
+    fun uses(option: TrackpadOption) = holdMask and applied and option.bit != 0
+    fun begin(animations: Boolean = true) {
         if (!active() || held) return
+        // A mid-field change to system motion must not bias either fade arm.
+        holdMask = if (animations) enabled else enabled and TrackpadOption.FADE.bit.inv()
         held = true
         count(0)
     }
@@ -61,6 +64,7 @@ internal class TrackpadTrial(private val toss: () -> Boolean = { Random.nextBool
     }
 
     fun end() {
+        holdMask = 0
         held = false
         moved = false
         reversed = false
@@ -69,8 +73,9 @@ internal class TrackpadTrial(private val toss: () -> Boolean = { Random.nextBool
     }
 
     private fun count(offset: Int) {
+        if (holdMask == 0) return
         for (option in TrackpadOption.entries) {
-            if (enabled and option.bit == 0) continue
+            if (holdMask and option.bit == 0) continue
             val base = option.ordinal * 6 + if (uses(option)) 3 else 0
             totals[base + offset]++
         }
@@ -102,9 +107,8 @@ object LabsTrackpadFeedback {
         if (prefs.getBoolean(TrackpadOption.STEADY.pref, false)) mask = TrackpadOption.STEADY.bit
         if (Build.VERSION.SDK_INT >= 30 && settings.mVibrateOn && prefs.getBoolean(TrackpadOption.CUE.pref, false))
             mask = mask or TrackpadOption.CUE.bit
-        if (settings.mColors.refinedDark && prefs.getBoolean(TrackpadOption.FADE.pref, false) &&
-            Build.VERSION.SDK_INT >= 26 && ValueAnimator.areAnimatorsEnabled())
-            mask = mask or TrackpadOption.FADE.bit
+        if (settings.mColors.refinedDark && Build.VERSION.SDK_INT >= 26 &&
+            prefs.getBoolean(TrackpadOption.FADE.pref, false)) mask = mask or TrackpadOption.FADE.bit
         if (mask == 0) return disable()
         load(context)
         trial.field(mask, restarting)
@@ -120,7 +124,7 @@ object LabsTrackpadFeedback {
 
     fun begin(): Boolean {
         if (!active()) return false
-        trial.begin()
+        trial.begin(Build.VERSION.SDK_INT >= 26 && ValueAnimator.areAnimatorsEnabled())
         return trial.uses(TrackpadOption.CUE)
     }
     fun fade() = active() && trial.uses(TrackpadOption.FADE)

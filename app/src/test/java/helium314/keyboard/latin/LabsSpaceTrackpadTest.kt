@@ -74,6 +74,40 @@ class LabsSpaceTrackpadTest {
     }
 
     @Test
+    fun disabledMotionSkipsBothFadeArmsButKeepsCursorMeasurements() {
+        for (arm in listOf(false, true)) {
+            val trial = TrackpadTrial { arm }
+            trial.field(TrackpadOption.FADE.bit or TrackpadOption.STEADY.bit, false)
+            trial.begin(animations = false)
+            assertFalse(trial.uses(TrackpadOption.FADE))
+            assertEquals(arm, trial.uses(TrackpadOption.STEADY))
+            trial.step(2, 0)
+            trial.step(-1, 0)
+            trial.end()
+            assertEquals(3L, trial.totals.take(6).sum())
+            assertEquals(0L, trial.totals.drop(12).sum())
+
+            // System animations can be re-enabled without switching fields.
+            trial.begin(animations = true)
+            assertEquals(arm, trial.uses(TrackpadOption.FADE))
+            trial.end()
+            assertFalse(trial.uses(TrackpadOption.FADE))
+            assertEquals(1L, trial.totals[if (arm) 15 else 12])
+        }
+    }
+
+    @Test
+    fun disabledFadeAloneDoesNotCreateAnObservation() {
+        val trial = TrackpadTrial { true }
+        trial.field(TrackpadOption.FADE.bit, false)
+        trial.begin(animations = false)
+        trial.step(1, 0)
+        trial.end()
+        assertFalse(trial.dirty)
+        assertEquals(0L, trial.totals.sum())
+    }
+
+    @Test
     fun spaceTimeoutUsesTrackpadOnlyForPopupFreeSpace() {
         assertEquals(350, LabsSpaceTrackpad.spaceTimeout(300, true, false))
         assertEquals(450, LabsSpaceTrackpad.spaceTimeout(300, true, true))
