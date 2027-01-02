@@ -14,9 +14,30 @@ predate them. Development builds can still display version code 4202.
 
 ### Selected HeliBoard 4.3 fixes
 
-Four independent switches under **Advanced → Labs** start off. Results are
+Ten independent switches under **Advanced → Labs** start off. Results are
 session counts. These are selective ports from [4.3-beta2](https://github.com/HeliBorg/HeliBoard/releases/tag/v4.3-beta2).
 
+- [Keyboard startup](https://github.com/HeliBorg/HeliBoard/commit/50628345) randomly
+  defers inflation of the emoji and clipboard panels on eligible view creations.
+  Compare creation times and the first cost of inflating each deferred panel.
+- [Word deletion](https://github.com/HeliBorg/HeliBoard/commit/c04a1ee9) uses a
+  longer swipe step. Enable **Advanced → Delete swipe** too. Slide back to
+  shrink the selection, then lift to delete. Labs custom layouts can also
+  use the [delete-word action](https://github.com/HeliBorg/HeliBoard/commit/45933187)
+  while the word deletion trial is active.
+- [History](https://github.com/HeliBorg/HeliBoard/commit/c768bf5e) skips ambiguous
+  sentence-start capitalization when both forms are valid. REA protects
+  frequent history entries on automatic reverts or gesture rejection using
+  the existing background dictionary worker. Explicit removal still works.
+  The separate personal learner and autocorrect policy are unchanged.
+- [Word boundaries](https://github.com/HeliBorg/HeliBoard/commit/bb85c36f) exclude
+  enclosing word connectors while preserving internal apostrophes and hyphens.
+- [Emoji search](https://github.com/HeliBorg/HeliBoard/commit/b6b62e83) adds
+  results from installed secondary languages after primary matches. The same
+  trial recognizes pairs of regional indicators as emoji.
+- [Dictionary refresh](https://github.com/HeliBorg/HeliBoard/commit/4034b46b)
+  requests an asynchronous refresh when the personal dictionary changes.
+  No new permissions or changes to contact access.
 - [Glide](https://github.com/HeliBorg/HeliBoard/commit/a37fb339) removes duplicate
   suggestions after capitalization, preserving the first match. Lists with a
   pending capitalization correction stay unchanged.

@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import helium314.keyboard.keyboard.KeyboardSwitcher
+import helium314.keyboard.latin.Port
 import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.LabsDarkStyle
 import helium314.keyboard.latin.LabsUpstream
@@ -285,6 +286,21 @@ fun LabsScreen(
                 item { EmojiGridControls() }
                 item { EmojiNavigationControls() }
                 item { PreferenceCategory(stringResource(R.string.labs_upstream)) }
+                for (port in Port.entries) item {
+                    val details = when (port) {
+                        Port.PANELS -> stringResource(port.hint, port.meanMillis(0), port[0],
+                            port.meanMillis(2), port[2], port.meanMillis(4), port[4])
+                        Port.WORDS, Port.HISTORY, Port.EMOJI ->
+                            stringResource(port.hint, port[0], port[1], port[2], port[3])
+                        Port.EDGES -> stringResource(port.hint, port[0], port[1])
+                        Port.REFRESH -> stringResource(port.hint, port[0])
+                    }
+                    SwitchPreference(name = stringResource(port.title), key = port.key,
+                        default = false, description = details,
+                        onCheckedChange = {
+                            if (port == Port.PANELS) KeyboardSwitcher.getInstance().setThemeNeedsReload()
+                        })
+                }
                 item {
                     SwitchPreference(name = stringResource(R.string.labs_unique_glide),
                         key = LabsUpstream.GLIDE, default = false,

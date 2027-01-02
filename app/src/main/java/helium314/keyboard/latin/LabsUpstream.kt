@@ -33,7 +33,7 @@ object LabsUpstream {
 
     /** Return whether a visible layout or suggestion may still need to be replaced. */
     fun endField(): Boolean {
-        val active = glide || recents || close || split
+        val active = Port.endField() || glide || recents || close || split
         glide = false
         recents = false
         close = false
@@ -45,6 +45,7 @@ object LabsUpstream {
         endField()
         if (BuildConfig.BUILD_TYPE != "labs" || !eligible(settings, editor)) return
         val prefs = context.prefs()
+        Port.field(prefs)
         glide = prefs.getBoolean(GLIDE, false)
         recents = prefs.getBoolean(RECENTS, false)
         close = prefs.getBoolean(CLOSE, false)

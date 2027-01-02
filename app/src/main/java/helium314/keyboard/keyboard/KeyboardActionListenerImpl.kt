@@ -15,6 +15,8 @@ import helium314.keyboard.event.HardwareEventDecoder
 import helium314.keyboard.event.HardwareKeyboardEventDecoder
 import helium314.keyboard.keyboard.internal.LayoutDirective
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
+import helium314.keyboard.latin.wordSteps
+import helium314.keyboard.latin.Port
 import helium314.keyboard.latin.AudioAndHapticFeedbackManager
 import helium314.keyboard.latin.EmojiAltPhysicalKeyDetector
 import helium314.keyboard.latin.BuildConfig
@@ -53,6 +55,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     private var subtypeSwitchCount = 0
 
     override fun onPressKey(primaryCode: Int, repeatCount: Int, pointerCount: Int, hapticEvent: HapticEvent) {
+        if (primaryCode == KeyCode.DELETE && repeatCount == 0) wordSelection = null
         metaOnPressKey(primaryCode)
         keyboardSwitcher.onPressKey(primaryCode, pointerCount, latinIME.currentAutoCapsState, latinIME.currentRecapitalizeState)
         // we need to use LatinIME for handling of key-down audio and haptics
@@ -107,6 +110,16 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
 
     override fun onCodeInput(primaryCode: Int, x: Int, y: Int, isKeyRepeat: Boolean) {
         when (primaryCode) {
+            KeyCode.DELETE_WORD -> {
+                if (BuildConfig.BUILD_TYPE == "labs" && Port.WORDS.enabled && !isKeyRepeat &&
+                    !settings.current.mIncognitoModeEnabled && !Settings.getValues().mIsLocked) {
+                    if (connection.hasSelection() || selectWords(-1)) {
+                        Port.WORDS.add(3)
+                        onCodeInput(KeyCode.DELETE, x, y, false)
+                    }
+                }
+                return
+            }
             KeyCode.TOGGLE_AUTOCORRECT -> return settings.toggleAutoCorrect()
             KeyCode.TOGGLE_INCOGNITO_MODE -> {
                 val wasDark = settings.current.mColors.refinedDark
@@ -274,7 +287,34 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         keyboardSwitcher.onLongPressAlphaSymbolForNumpad()
     }
 
+    // Only offsets survive a move. A rejected selection must never delete unrelated text on up.
+    private var wordSelection: Pair<Int, Int>? = null
+
+    private fun selectWords(steps: Int): Boolean {
+        if (connection.hasSlowInputConnection() || settings.current.mIncognitoModeEnabled) return false
+        val start = connection.expectedSelectionStart
+        val end = connection.expectedSelectionEnd
+        if (start < 0 || end < start || steps == 0) return false
+        inputLogic.finishInput()
+        val text = (if (steps > 0) connection.getSelectedText(0)
+            else connection.getTextBeforeCursor(minOf(512, start), 0))?.toString() ?: return false
+        if (steps > 0 && text.length != end - start) return false
+        val move = wordSteps(text, steps, settings.current.mLocale, steps < 0 && text.length < start)
+        if (move == 0 || start + move !in 0..end || !connection.setSelection(start + move, end)) return false
+        Port.WORDS.add(0)
+        Port.WORDS.add(1, abs(move))
+        Port.WORDS.add(2, abs(moveStepsToCharCount(text, steps * 2)))
+        return true
+    }
+
     override fun onMoveDeletePointer(steps: Int) {
+        if (BuildConfig.BUILD_TYPE == "labs" && Port.WORDS.enabled) {
+            if (selectWords(steps)) {
+                wordSelection = connection.expectedSelectionStart to connection.expectedSelectionEnd
+                gestureMoveBackHaptics()
+            }
+            return
+        }
         inputLogic.finishInput()
         val end = connection.expectedSelectionEnd
         val actualSteps = actualSteps(steps)
@@ -291,6 +331,12 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     }
 
     override fun onUpWithDeletePointerActive() {
+        if (BuildConfig.BUILD_TYPE == "labs" && (Port.WORDS.enabled || wordSelection != null)) {
+            val selected = wordSelection
+            wordSelection = null
+            if (!Port.WORDS.enabled || selected == null || settings.current.mIncognitoModeEnabled ||
+                selected.first != connection.expectedSelectionStart || selected.second != connection.expectedSelectionEnd) return
+        }
         if (!connection.hasSelection()) return
         inputLogic.finishInput()
         onCodeInput(KeyCode.DELETE, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)

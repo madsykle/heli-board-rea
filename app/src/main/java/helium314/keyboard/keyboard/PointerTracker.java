@@ -29,6 +29,8 @@ import helium314.keyboard.keyboard.internal.PointerTrackerQueue;
 import helium314.keyboard.keyboard.internal.TimerProxy;
 import helium314.keyboard.keyboard.internal.TypingTimeRecorder;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
+import helium314.keyboard.latin.Port;
+import helium314.keyboard.latin.BuildConfig;
 import helium314.keyboard.latin.LabsKeyBoost;
 import helium314.keyboard.latin.LabsSpaceTrackpad;
 import helium314.keyboard.latin.LabsTouchOffset;
@@ -1028,14 +1030,16 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 }
             }
         } else if (code == KeyCode.DELETE) {
-            // Delete slider
-            int steps = (x - mStartX) / sPointerStep;
+            // One word needs the travel of two character steps. Use the same unit on reversal.
+            final int distance = "labs".equals(BuildConfig.BUILD_TYPE) && Port.WORDS.getEnabled()
+                    ? sPointerStep * 2 : sPointerStep;
+            int steps = (x - mStartX) / distance;
             if (steps != 0) {
                 if (!mInHorizontalSwipe) {
                     sTimerProxy.cancelKeyTimersOf(this);
                     mInHorizontalSwipe = true;
                 }
-                mStartX += steps * sPointerStep;
+                mStartX += steps * distance;
                 sListener.onMoveDeletePointer(steps);
             }
         }

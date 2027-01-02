@@ -2,6 +2,10 @@
 
 package helium314.keyboard.latin.common
 
+import helium314.keyboard.latin.regionalPair
+import helium314.keyboard.latin.connectorEdges
+import helium314.keyboard.latin.Port
+import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.common.StringUtils.mightBeEmoji
 import helium314.keyboard.latin.common.StringUtils.newSingleCodePointString
 import helium314.keyboard.latin.settings.SpacingAndPunctuations
@@ -160,6 +164,23 @@ fun getTouchedWordRange(before: CharSequence, after: CharSequence, script: Strin
     val hasUrlSpans = SpannableStringUtils.hasUrlSpans(before, startIndexInBefore, before.length)
         || SpannableStringUtils.hasUrlSpans(after, 0, endIndexInAfter)
 
+    if (BuildConfig.BUILD_TYPE == "labs" && Port.EDGES.enabled && !hasUrlSpans &&
+        spacingAndPunctuations.mCurrentLanguageHasSpaces && startIndexInBefore in 0 until before.length &&
+        endIndexInAfter in 0..after.length &&
+        spacingAndPunctuations.isWordConnector(Character.codePointAt(before, startIndexInBefore))) {
+        val start = startIndexInBefore
+        val end = endIndexInAfter
+        val candidate = before.substring(start) + after.substring(0, end)
+        if (candidate.none { it in "@/:." }) {
+            Port.EDGES.add(0)
+            connectorEdges(candidate, before.length - start, spacingAndPunctuations::isWordConnector)?.let {
+                startIndexInBefore = start + it.first
+                endIndexInAfter = it.last + 1 - (before.length - start)
+                Port.EDGES.add(1)
+            }
+        }
+    }
+
     // We don't use TextUtils#concat because it copies all spans without respect to their
     // nature. If the text includes a PARAGRAPH span and it has been split, then
     // TextUtils#concat will crash when it tries to concat both sides of it.
@@ -246,8 +267,16 @@ fun mightBeEmoji(text: CharSequence): Boolean {
 fun isEmoji(c: Int): Boolean = mightBeEmoji(c) && isEmoji(newSingleCodePointString(c))
 
 /** returns whether the text is a single emoji or a single regional indicator */
-fun isEmoji(text: CharSequence): Boolean = text.isSingleRegionalIndicator // not recognized by singleEmojiRegex
-        || (text.toString().isSingleGrapheme && mightBeEmoji(text) && text.matches(singleEmojiRegex))
+fun isEmoji(text: CharSequence): Boolean {
+    val known = text.isSingleRegionalIndicator ||
+        (text.toString().isSingleGrapheme && mightBeEmoji(text) && text.matches(singleEmojiRegex))
+    if (BuildConfig.BUILD_TYPE == "labs" && Port.EMOJI.enabled && regionalPair(text)) {
+        Port.EMOJI.add(2)
+        if (!known) Port.EMOJI.add(3)
+        return true
+    }
+    return known
+}
 
 private val CharSequence.isSingleRegionalIndicator: Boolean
     get() = length == 2 && Character.codePointAt(this, 0) in 0x1F1E6..0x1F1FF

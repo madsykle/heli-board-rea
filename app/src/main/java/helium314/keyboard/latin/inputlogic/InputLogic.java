@@ -34,6 +34,9 @@ import helium314.keyboard.keyboard.KeyboardLayoutSet;
 import helium314.keyboard.keyboard.KeyboardSwitcher;
 import helium314.keyboard.keyboard.emoji.RecentEmojis;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
+import helium314.keyboard.latin.BuildConfig;
+import helium314.keyboard.latin.Port;
+import helium314.keyboard.latin.ExtraEmojiDictionaries;
 import helium314.keyboard.latin.CapsMode;
 import helium314.keyboard.latin.LabsAutoCorrectCounters;
 import helium314.keyboard.latin.LabsKeyBoost;
@@ -104,6 +107,12 @@ public final class InputLogic {
     public Suggest mSuggest; // non-final for active gesture data gathering, revert when data gathering phase is done (end of 2026 latest)
     public DictionaryFacilitator mDictionaryFacilitator; // non-final for active gesture data gathering, revert when data gathering phase is done (end of 2026 latest)
     private SingleDictionaryFacilitator mEmojiDictionaryFacilitator;
+    private volatile ExtraEmojiDictionaries mExtraEmoji;
+
+    public void prepareExtraEmoji(boolean enabled) {
+        if (enabled && mExtraEmoji == null) mExtraEmoji = new ExtraEmojiDictionaries();
+        if (mExtraEmoji != null) mExtraEmoji.prepare(mLatinIME, enabled);
+    }
     public void setFacilitator(DictionaryFacilitator facilitator) { // only for active gesture data gathering, remove when data gathering phase is done (end of 2026 latest)
         if (mDictionaryFacilitator == facilitator) return;
         mDictionaryFacilitator = facilitator;
@@ -2802,8 +2811,12 @@ public final class InputLogic {
             return;
         }
 
-        var suggestions = mEmojiDictionaryFacilitator.getSuggestions(StringUtilsKt.splitOnWhitespace(input));
-        if (suggestions.isEmpty()) {
+        var query = StringUtilsKt.splitOnWhitespace(input);
+        var suggestions = mEmojiDictionaryFacilitator.getSuggestions(query);
+        var extras = mExtraEmoji;
+        var matches = "labs".equals(BuildConfig.BUILD_TYPE) && Port.EMOJI.getEnabled() && extras != null
+                ? extras.combine(suggestions, query) : suggestions;
+        if (matches.isEmpty()) {
             callback.onGetSuggestedWords(SuggestedWords.getEmptyInstance());
             return;
         }
@@ -2812,7 +2825,7 @@ public final class InputLogic {
                                  Dictionary.DICTIONARY_USER_TYPED, SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE);
         var suggestedWordInfos = new ArrayList<SuggestedWordInfo>(suggestions.size() + 1);
         suggestedWordInfos.add(typedWordInfo);
-        for (var suggestion: suggestions) {
+        for (var suggestion: matches) {
             if (suggestion.isEmoji()) {
                 Suggest.addDebugInfo(suggestion, input);
                 suggestedWordInfos.add(Suggest.useDefaultEmojiSkinTone(suggestion));

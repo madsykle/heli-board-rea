@@ -703,6 +703,7 @@ public class LatinIME extends InputMethodService implements
                 settingsValues.mUsePersonalizedDicts, true, "", this);
         mKeyboardSwitcher.setThemeNeedsReload(); // necessary for emoji search
         EmojiPalettesView.closeDictionaryFacilitator();
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) mInputLogic.prepareExtraEmoji(false);
         EmojiSearchActivity.Companion.closeDictionaryFacilitator();
     }
 
@@ -718,6 +719,7 @@ public class LatinIME extends InputMethodService implements
             LabsKeyRendering.INSTANCE.hide(this, true);
         }
         if (mCorrectionUndo != null) mCorrectionUndo.finish();
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) mInputLogic.prepareExtraEmoji(false);
         mClipboardHistoryManager.onDestroy();
         mDictionaryFacilitator.closeDictionaries();
         mSettings.onDestroy();
@@ -953,6 +955,8 @@ public class LatinIME extends InputMethodService implements
             mCorrectionUndo.start();
             LabsStrip.INSTANCE.onFieldChanged(this, currentSettingsValues, editorInfo);
             LabsUpstream.INSTANCE.field(this, currentSettingsValues, editorInfo);
+            mInputLogic.prepareExtraEmoji(Port.EMOJI.getEnabled() && currentSettingsValues.mInlineEmojiSearch
+                    && currentSettingsValues.needsToLookupSuggestions() && !isEmojiSearch());
             if (LabsUpstream.INSTANCE.needsReload(switcher.getKeyboard(), currentSettingsValues))
                 isDifferentTextField = true;
             LabsGlide.INSTANCE.field(this, currentSettingsValues, editorInfo, restarting);
@@ -1950,8 +1954,11 @@ public class LatinIME extends InputMethodService implements
             LabsEmojiReveal.INSTANCE.search();
         }
         Log.d(EmojiSearchActivityKt.TAG, "before activity launch");
-        startActivity(new Intent().setClass(this, EmojiSearchActivity.class)
-                          .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
+        final Intent search = new Intent().setClass(this, EmojiSearchActivity.class)
+                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
+        if ("labs".equals(BuildConfig.BUILD_TYPE) && Port.EMOJI.getEnabled())
+            search.putExtra(EmojiSearchActivity.EXTRA_LOCALES, true);
+        startActivity(search);
     }
 
     private void onEmojiSearchDone(Intent intent) {

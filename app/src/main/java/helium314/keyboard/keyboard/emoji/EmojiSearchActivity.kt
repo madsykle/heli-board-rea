@@ -90,6 +90,8 @@ import helium314.keyboard.keyboard.internal.keyboard_parser.getEmojiKeyDimension
 import helium314.keyboard.keyboard.internal.keyboard_parser.getEmojiNeutralVersion
 import helium314.keyboard.keyboard.internal.keyboard_parser.getEmojiPopupSpec
 import helium314.keyboard.keyboard.internal.keyboard_parser.loadEmojiDefaultVersionsAndPopupSpecs
+import helium314.keyboard.latin.BuildConfig
+import helium314.keyboard.latin.ExtraEmojiDictionaries
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.RichInputMethodManager
 import helium314.keyboard.latin.RichInputMethodSubtype
@@ -333,9 +335,19 @@ class EmojiSearchActivity : ComponentActivity() {
     private fun isAlphaKeyboard() = KeyboardSwitcher.getInstance().keyboardSwitchState !in
         setOf(KeyboardSwitcher.KeyboardSwitchState.EMOJI, KeyboardSwitcher.KeyboardSwitchState.CLIPBOARD)
 
+    private var extras: ExtraEmojiDictionaries? = null
+
+    override fun onDestroy() {
+        extras?.close()
+        super.onDestroy()
+    }
+
     private fun search(text: String) {
         initDictionaryFacilitator(this)
-        if (dictionaryFacilitator == null) {
+        if (BuildConfig.BUILD_TYPE == "labs" && intent.getBooleanExtra(EXTRA_LOCALES, false) && extras == null)
+            extras = ExtraEmojiDictionaries()
+        val extended = extras?.prepare(this, true) == true
+        if (dictionaryFacilitator == null && !extended) {
             cancel()
             return
         }
@@ -353,7 +365,10 @@ class EmojiSearchActivity : ComponentActivity() {
         keyboard.removeAllKeys()
         firstKey = null
         pressedKey = null
-        dictionaryFacilitator!!.getSuggestions(text.splitOnWhitespace()).filter { it.isEmoji }.forEach {
+        val query = text.splitOnWhitespace()
+        val primary = dictionaryFacilitator?.getSuggestions(query).orEmpty()
+        val matches = if (extended) extras!!.combine(primary, query) else primary
+        matches.filter { it.isEmoji }.forEach {
             val emoji = getEmojiDefaultVersion(it.word)
             val popupSpec = getEmojiPopupSpec(emoji)
             val keyParams = Key.KeyParams(emoji, emoji.getCode(), if (popupSpec != null) EMOJI_HINT_LABEL else null, popupSpec,
@@ -385,6 +400,7 @@ class EmojiSearchActivity : ComponentActivity() {
         const val EMOJI_SEARCH_DONE_ACTION: String = "EMOJI_SEARCH_DONE"
         const val IME_CLOSED_KEY: String = "IME_CLOSED"
         const val EMOJI_KEY: String = "EMOJI"
+        const val EXTRA_LOCALES = "rea_emoji_locales"
         private const val PRIVATE_IME_OPTIONS_PREFIX: String = "helium314.keyboard.keyboard.emoji.search"
         private var dictionaryFacilitator: SingleDictionaryFacilitator? = null
         private var searchText: String = ""

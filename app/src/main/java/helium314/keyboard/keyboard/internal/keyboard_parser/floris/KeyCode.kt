@@ -6,6 +6,7 @@
 package helium314.keyboard.keyboard.internal.keyboard_parser.floris
 
 import android.view.KeyEvent
+import helium314.keyboard.latin.BuildConfig
 
 // taken from FlorisBoard and modified
 object KeyCode {
@@ -30,7 +31,7 @@ object KeyCode {
     const val FN =                            -5
     const val FN_LOCK =                       -6
     const val DELETE =                        -7
-    //const val DELETE_WORD =                   -8
+    const val DELETE_WORD =                   -8
     //const val FORWARD_DELETE =                -9
     //const val FORWARD_DELETE_WORD =          -10
     const val SHIFT =                        -11
@@ -214,6 +215,7 @@ object KeyCode {
         BACKGROUND_GATHERING, BACKGROUND_GATHERING_TEMP_OFF, DPAD,
         -> this
 
+        DELETE_WORD if BuildConfig.BUILD_TYPE == "labs" -> this
         KEY_REPEAT if (longPress) -> this
 
         // conversion

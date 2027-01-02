@@ -210,4 +210,16 @@
     <string name="labs_close_target_size" translatable="false">Last target · %1$d × %1$d → %2$d × %3$d px</string>
     <string name="labs_restore_split" translatable="false">Honor split keyboard setting</string>
     <string name="labs_restore_split_hint" translatable="false">Requires split mode in Appearance. Restored %1$d split layout requests.</string>
+    <string name="port_panels" translatable="false">Defer emoji and clipboard panels · A/B</string>
+    <string name="port_panels_hint" translatable="false">Average view creation · normal %1$d ms (%2$d) · deferred %3$d ms (%4$d)\nFirst panel creation · %5$d ms (%6$d)</string>
+    <string name="port_words" translatable="false">Swipe backspace by word</string>
+    <string name="port_words_hint" translatable="false">Requires delete swipe. Drag back to shrink the selection.\n%1$d moves · %2$d text units vs %3$d at normal speed · %4$d word key actions</string>
+    <string name="port_history" translatable="false">Protect familiar spellings</string>
+    <string name="port_history_hint" translatable="false">Skipped %2$d ambiguous spellings in %1$d case checks. Kept %4$d frequent entries after %3$d corrections.</string>
+    <string name="port_edges" translatable="false">Keep quotes outside edited words</string>
+    <string name="port_edges_hint" translatable="false">%2$d boundaries adjusted in %1$d word checks</string>
+    <string name="port_emoji" translatable="false">Search emoji in secondary languages</string>
+    <string name="port_emoji_hint" translatable="false">%2$d extra results in %1$d searches · %4$d extra flag pairs recognized in %3$d checks</string>
+    <string name="port_refresh" translatable="false">Refresh personal dictionary on edits</string>
+    <string name="port_refresh_hint" translatable="false">%1$d refresh requests before the next lookup</string>
 </resources>

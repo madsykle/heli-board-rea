@@ -7,6 +7,8 @@
 package helium314.keyboard.latin.dictionary;
 
 import android.content.Context;
+import helium314.keyboard.latin.LabsPortsKt;
+import helium314.keyboard.latin.Port;
 import helium314.keyboard.latin.NgramContext;
 import helium314.keyboard.latin.utils.Log;
 
@@ -288,11 +290,27 @@ abstract public class ExpandableBinaryDictionary extends Dictionary {
      * Dynamically remove the unigram entry from the dictionary.
      */
     public void removeUnigramEntryDynamically(final String word) {
+        removeUnigramEntryDynamically(word, false);
+    }
+
+    // Only implicit rejection and revert calls use this path. Explicit forget always wins.
+    public void removeUnlessEstablished(final String word) {
+        removeUnigramEntryDynamically(word, true);
+    }
+
+    private void removeUnigramEntryDynamically(final String word, final boolean protect) {
         reloadDictionaryIfRequired();
         asyncExecuteTaskWithWriteLock(() -> {
             final BinaryDictionary binaryDictionary = getBinaryDictionary();
             if (binaryDictionary == null) {
                 return;
+            }
+            if (protect) {
+                Port.HISTORY.add(2);
+                if (LabsPortsKt.protectHistory(binaryDictionary.getFrequency(word))) {
+                    Port.HISTORY.add(3);
+                    return;
+                }
             }
             runGCIfRequiredLocked(true /* mindsBlockByGC */);
             if (!binaryDictionary.removeUnigramEntry(word)) {

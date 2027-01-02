@@ -350,9 +350,17 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         // Even if the user capitalizes manually, they most likely don't want the capitalized form suggested.
         if (wasAutoCapitalized || ngramContext.isBeginningOfSentenceContext) {
             val decapitalizedWord = word.decapitalize(dictionaryGroup.locale) // try undoing auto-capitalization
-            if (isValidWord(word, DictionaryFacilitator.ALL_DICTIONARY_TYPES, dictionaryGroup)
-                && !isValidWord(decapitalizedWord, DictionaryFacilitator.ALL_DICTIONARY_TYPES, dictionaryGroup)
-            ) {
+            val exact = isValidWord(word, DictionaryFacilitator.ALL_DICTIONARY_TYPES, dictionaryGroup)
+            // Preserve the original short circuit. No additional dictionary queries on a commit.
+            val lower = exact && isValidWord(decapitalizedWord, DictionaryFacilitator.ALL_DICTIONARY_TYPES, dictionaryGroup)
+            if (BuildConfig.BUILD_TYPE == "labs" && Port.HISTORY.enabled && word != decapitalizedWord) {
+                Port.HISTORY.add(0)
+                if (ambiguousCase(exact, lower)) {
+                    Port.HISTORY.add(1)
+                    return
+                }
+            }
+            if (exact && !lower) {
                 // If the word was auto-capitalized and exists only as a capitalized word in the
                 // dictionary, then we must not downcase it before registering it. For example,
                 // the name of the contacts in start-of-sentence position would come here with the
@@ -473,7 +481,10 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
                     timeStampInSeconds: Long, event: DictionaryFacilitator.UnlearnEvent) {
         // TODO: Decide whether or not to remove the word on BACKSPACE.
         if (event != DictionaryFacilitator.UnlearnEvent.BACKSPACE) {
-            currentlyPreferredDictionaryGroup.getSubDict(Dictionary.TYPE_USER_HISTORY)?.removeUnigramEntryDynamically(word)
+            val history = currentlyPreferredDictionaryGroup.getSubDict(Dictionary.TYPE_USER_HISTORY)
+            if (BuildConfig.BUILD_TYPE == "labs" && Port.HISTORY.enabled)
+                history?.removeUnlessEstablished(word)
+            else history?.removeUnigramEntryDynamically(word)
         }
 
         // Update the spelling cache after unlearning. Words that are removed from user history

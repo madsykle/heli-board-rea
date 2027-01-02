@@ -16,6 +16,8 @@ import android.text.TextUtils;
 
 import com.android.inputmethod.latin.BinaryDictionary;
 
+import helium314.keyboard.latin.BuildConfig;
+import helium314.keyboard.latin.Port;
 import helium314.keyboard.latin.utils.Log;
 import helium314.keyboard.latin.utils.SubtypeLocaleUtils;
 
@@ -50,7 +52,7 @@ public class UserBinaryDictionary extends ExpandableBinaryDictionary {
 
     private static final String NAME = "userunigram";
 
-    private ContentObserver mObserver;
+    private volatile ContentObserver mObserver;
     // this really needs to be the locale string, as it interacts with system
     final private String mLocaleString;
     final private boolean mAlsoUseMoreRestrictiveLocales;
@@ -73,6 +75,11 @@ public class UserBinaryDictionary extends ExpandableBinaryDictionary {
             @Override
             public void onChange(final boolean self, final Uri uri) {
                 setNeedsToRecreate();
+                // No query on the observer thread. Use the existing coalescing worker.
+                if ("labs".equals(BuildConfig.BUILD_TYPE) && Port.REFRESH.getEnabled() && mObserver == this) {
+                    Port.REFRESH.add(0);
+                    reloadDictionaryIfRequired();
+                }
             }
         };
         context.getContentResolver().registerContentObserver(Words.CONTENT_URI, true, mObserver);
