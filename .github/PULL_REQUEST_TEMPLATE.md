@@ -1,3 +1,11 @@
-Please make sure you are at least reasonably close to the contribution guidelines, especially regarding LLM use: https://github.com/HeliBorg/HeliBoard/blob/main/CONTRIBUTING.md#guidelines
-Due to maintainer availability, your PR may take quite some time to be addressed. This especially applies to large PRs.
-<!-- (please remove the text above before submitting the PR) -->
+## Change
+
+What problem does this solve? Which editions and settings are affected?
+
+## Verification
+
+- [ ] Tested using synthetic data and checked the disabled path.
+- [ ] Linked the relevant Actions run or described any outstanding checks.
+- [ ] Removed private data, generated APKs and signing files.
+
+See [the contribution guide](https://github.com/madsykle/heli-board-rea/blob/main/CONTRIBUTING.md).

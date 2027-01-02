@@ -19,3 +19,25 @@ tools/*.txt
 out/
 out-*/
 *.apk
+
+# Local development notes, private datasets and device captures
+/AGENTS.md
+/.agents/
+/HELIBOARD-IOS-PLAN.md
+/IOS-KEYBOARD-RESEARCH.md
+/predict/
+/ref/
+model.txt
+/instagram-*.zip
+*.bak
+*.orig
+*.rej
+__pycache__/
+
+# Signing material and local release output
+*.keystore
+*.jks
+*.p12
+*.aab
+*.apks
+*.idsig
