@@ -53,6 +53,8 @@ public class UserBinaryDictionary extends ExpandableBinaryDictionary {
     private static final String NAME = "userunigram";
 
     private volatile ContentObserver mObserver;
+    private long mRefreshStart;
+    private int mRefreshArm = -1;
     // this really needs to be the locale string, as it interacts with system
     final private String mLocaleString;
     final private boolean mAlsoUseMoreRestrictiveLocales;
@@ -74,11 +76,20 @@ public class UserBinaryDictionary extends ExpandableBinaryDictionary {
         mObserver = new ContentObserver(null) {
             @Override
             public void onChange(final boolean self, final Uri uri) {
-                setNeedsToRecreate();
-                // No query on the observer thread. Use the existing coalescing worker.
-                if ("labs".equals(BuildConfig.BUILD_TYPE) && Port.REFRESH.getEnabled() && mObserver == this) {
-                    Port.REFRESH.add(0);
-                    reloadDictionaryIfRequired();
+                if (!"labs".equals(BuildConfig.BUILD_TYPE) || !Port.REFRESH.getEnabled()) {
+                    setNeedsToRecreate();
+                    return;
+                }
+                synchronized (UserBinaryDictionary.this) {
+                    if (mObserver != this) return;
+                    // A burst of edits belongs to one arm until the next reload starts.
+                    if (mRefreshArm < 0) {
+                        mRefreshStart = System.nanoTime();
+                        mRefreshArm = java.util.concurrent.ThreadLocalRandom.current().nextBoolean() ? 2 : 0;
+                        Port.REFRESH.add(mRefreshArm == 0 ? 4 : 5);
+                    }
+                    setNeedsToRecreate();
+                    if (mRefreshArm == 2) reloadDictionaryIfRequired();
                 }
             }
         };
@@ -102,6 +113,13 @@ public class UserBinaryDictionary extends ExpandableBinaryDictionary {
 
     @Override
     public void loadInitialContentsLocked() {
+        if ("labs".equals(BuildConfig.BUILD_TYPE)) {
+            synchronized (this) {
+                if (mRefreshArm >= 0 && Port.REFRESH.getEnabled())
+                    Port.REFRESH.recordTime(mRefreshArm, System.nanoTime() - mRefreshStart);
+                mRefreshArm = -1;
+            }
+        }
         // Split the locale. For example "en" => ["en"], "de_DE" => ["de", "DE"],
         // "en_US_foo_bar_qux" => ["en", "US", "foo_bar_qux"] because of the limit of 3.
         // This is correct for locale processing. (well, and it sucks e.g. for sr-Latn, resp. sr__#Latn as string)

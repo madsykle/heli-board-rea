@@ -36,7 +36,8 @@ session counts. These are selective ports from [4.3-beta2](https://github.com/He
   results from installed secondary languages after primary matches. The same
   trial recognizes pairs of regional indicators as emoji.
 - [Dictionary refresh](https://github.com/HeliBorg/HeliBoard/commit/4034b46b)
-  requests an asynchronous refresh when the personal dictionary changes.
+  compares the normal wait for the next lookup with requesting a background
+  refresh right after a personal dictionary edit. Edits are assigned at random.
   No new permissions or changes to contact access.
 - [Glide](https://github.com/HeliBorg/HeliBoard/commit/a37fb339) removes duplicate
   suggestions after capitalization, preserving the first match. Lists with a

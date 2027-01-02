@@ -220,6 +220,6 @@
     <string name="port_edges_hint" translatable="false">%2$d boundaries adjusted in %1$d word checks</string>
     <string name="port_emoji" translatable="false">Search emoji in secondary languages</string>
     <string name="port_emoji_hint" translatable="false">%2$d extra results in %1$d searches · %4$d extra flag pairs recognized in %3$d checks</string>
-    <string name="port_refresh" translatable="false">Refresh personal dictionary on edits</string>
-    <string name="port_refresh_hint" translatable="false">%1$d refresh requests before the next lookup</string>
+    <string name="port_refresh" translatable="false">Refresh personal dictionary on edits · A/B</string>
+    <string name="port_refresh_hint" translatable="false">Average wait for reload · normal %1$d ms (%2$d/%3$d) · early %4$d ms (%5$d/%6$d)</string>
 </resources>

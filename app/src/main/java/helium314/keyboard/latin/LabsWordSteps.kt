@@ -16,7 +16,12 @@ internal fun wordSteps(text: String, steps: Int, locale: Locale, truncated: Bool
         val l = text.codePointBefore(i)
         val r = text.codePointAt(i)
         if (l == 0x200D || r == 0x200D || r in 0x1F3FB..0x1F3FF || r == 0xFE0F) return false
-        if (l in 0x1F1E6..0x1F1FF && r in 0x1F1E6..0x1F1FF) return false
+        if (l in 0x1F1E6..0x1F1FF && r in 0x1F1E6..0x1F1FF) {
+            // Consecutive flags are pairs, not a single unbounded grapheme.
+            var start = i
+            while (start > 0 && text.codePointBefore(start) in 0x1F1E6..0x1F1FF) start -= 2
+            return (i - start) % 4 == 0
+        }
         if (text[i] in "'’-‐" && i + 1 < text.length &&
             Character.isLetter(l) && Character.isLetter(text.codePointAt(i + 1))) return false
         if (text[i - 1] in "'’-‐" && i > 1 &&
@@ -40,4 +45,15 @@ internal fun wordSteps(text: String, steps: Int, locale: Locale, truncated: Bool
         offset = next
     }
     return if (forward) offset else offset - text.length
+}
+
+/** Same character travel as the original slider. This iterator never outlives the gesture step. */
+internal fun characterTravel(text: String, steps: Int): Int {
+    val iterator = BreakIterator.getCharacterInstance(Locale.ROOT).apply { setText(text) }
+    if (steps < 0) iterator.last()
+    repeat(kotlin.math.abs(steps.coerceIn(-32, 32)) * 2) {
+        val index = if (steps < 0) iterator.previous() else iterator.next()
+        if (index == BreakIterator.DONE) return text.length
+    }
+    return if (steps < 0) text.length - iterator.current() else iterator.current()
 }

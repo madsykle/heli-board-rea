@@ -20,6 +20,10 @@ enum class Port(val key: String, val title: Int, val hint: Int) {
         private set
     private val totals = Array(6) { AtomicLong() }
     @JvmOverloads fun add(index: Int, amount: Int = 1) { totals[index].addAndGet(amount.toLong()) }
+    fun recordTime(index: Int, nanos: Long) {
+        totals[index + 1].addAndGet(nanos.coerceAtLeast(0) / 1000)
+        totals[index].incrementAndGet()
+    }
     operator fun get(index: Int) = totals[index].get()
     fun meanMillis(index: Int) = (get(index + 1) / get(index).coerceAtLeast(1) + 500) / 1000
 
@@ -44,8 +48,7 @@ enum class Port(val key: String, val title: Int, val hint: Int) {
         }
 
         @JvmStatic fun elapsed(index: Int, startNanos: Long) {
-            PANELS.add(index)
-            PANELS.add(index + 1, ((System.nanoTime() - startNanos) / 1000).toInt())
+            PANELS.recordTime(index, System.nanoTime() - startNanos)
         }
     }
 }

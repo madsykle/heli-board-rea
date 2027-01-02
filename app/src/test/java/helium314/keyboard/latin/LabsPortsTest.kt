@@ -13,6 +13,9 @@ class LabsPortsTest {
         wordSteps(text, steps, Locale.ENGLISH, clipped)
 
     @Test fun wordSelectionReversesAndClamps() {
+        assertEquals(2, characterTravel("one two  ", -1))
+        assertEquals(2, characterTravel("one two  ", 1))
+        assertEquals(1, characterTravel("a", -2))
         assertEquals(-5, step("one two  ", -1))
         assertEquals(-9, step("one two  ", -2))
         assertEquals(4, step("one two  ", 1))

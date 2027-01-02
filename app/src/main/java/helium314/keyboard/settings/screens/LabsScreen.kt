@@ -293,7 +293,8 @@ fun LabsScreen(
                         Port.WORDS, Port.HISTORY, Port.EMOJI ->
                             stringResource(port.hint, port[0], port[1], port[2], port[3])
                         Port.EDGES -> stringResource(port.hint, port[0], port[1])
-                        Port.REFRESH -> stringResource(port.hint, port[0])
+                        Port.REFRESH -> stringResource(port.hint, port.meanMillis(0), port[0],
+                            port[4], port.meanMillis(2), port[2], port[5])
                     }
                     SwitchPreference(name = stringResource(port.title), key = port.key,
                         default = false, description = details,

@@ -15,6 +15,7 @@ import helium314.keyboard.event.HardwareEventDecoder
 import helium314.keyboard.event.HardwareKeyboardEventDecoder
 import helium314.keyboard.keyboard.internal.LayoutDirective
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
+import helium314.keyboard.latin.characterTravel
 import helium314.keyboard.latin.wordSteps
 import helium314.keyboard.latin.Port
 import helium314.keyboard.latin.AudioAndHapticFeedbackManager
@@ -55,7 +56,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     private var subtypeSwitchCount = 0
 
     override fun onPressKey(primaryCode: Int, repeatCount: Int, pointerCount: Int, hapticEvent: HapticEvent) {
-        if (primaryCode == KeyCode.DELETE && repeatCount == 0) wordSelection = null
+        if (BuildConfig.BUILD_TYPE == "labs" && primaryCode == KeyCode.DELETE && repeatCount == 0) wordSelection = null
         metaOnPressKey(primaryCode)
         keyboardSwitcher.onPressKey(primaryCode, pointerCount, latinIME.currentAutoCapsState, latinIME.currentRecapitalizeState)
         // we need to use LatinIME for handling of key-down audio and haptics
@@ -294,16 +295,17 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         if (connection.hasSlowInputConnection() || settings.current.mIncognitoModeEnabled) return false
         val start = connection.expectedSelectionStart
         val end = connection.expectedSelectionEnd
-        if (start < 0 || end < start || steps == 0) return false
+        if (start < 0 || end < start || steps == 0 || (steps < 0 && start == 0) ||
+            (steps > 0 && (start == end || end - start > 4096))) return false
         inputLogic.finishInput()
         val text = (if (steps > 0) connection.getSelectedText(0)
             else connection.getTextBeforeCursor(minOf(512, start), 0))?.toString() ?: return false
-        if (steps > 0 && text.length != end - start) return false
+        if ((steps > 0 && text.length != end - start) || (steps < 0 && text.length > start)) return false
         val move = wordSteps(text, steps, settings.current.mLocale, steps < 0 && text.length < start)
         if (move == 0 || start + move !in 0..end || !connection.setSelection(start + move, end)) return false
         Port.WORDS.add(0)
         Port.WORDS.add(1, abs(move))
-        Port.WORDS.add(2, abs(moveStepsToCharCount(text, steps * 2)))
+        Port.WORDS.add(2, characterTravel(text, steps))
         return true
     }
 
