@@ -222,6 +222,7 @@ object LabsSuggestionOrder {
     ) {
         if (!isLabsBuild || !fieldActive) return
         if (!isEligible(settingsValues)) {
+            LabsLearning.endField()
             fieldActive = false
             clearWord(clearContext = true)
             return
@@ -300,6 +301,7 @@ object LabsSuggestionOrder {
         if (isLabsBuild) LabsStrip.edit()
         if (!isLabsBuild || !fieldActive) return
         if (!isEligible(settingsValues)) {
+            LabsLearning.endField()
             fieldActive = false
             clearWord(clearContext = true)
             return
@@ -351,6 +353,7 @@ object LabsSuggestionOrder {
     ) {
         if (!isLabsBuild || !fieldActive) return
         if (!isEligible(settingsValues)) {
+            LabsLearning.endField()
             fieldActive = false
             clearWord(clearContext = true)
             return

@@ -46,7 +46,9 @@ keyboard as fallback. Adaptive adds local completions. Changed counts differing
 first choices. These estimates measure matches against fully typed words.
 A live selection or correction does not train the learner.
 
-Turning learning off keeps its file. **Clear learned words and pairs** deletes
+A settings backup cannot enable the learner on restore. Confirming that you
+want to disable **Personalized suggestions** clears this file and turns off
+learning too. Turning off only **Learn from typing** keeps its file. **Clear learned words and pairs** deletes
 the file and these comparison counters. It leaves the imported model and
 HeliBoard dictionaries alone.
 

@@ -16,6 +16,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import helium314.keyboard.keyboard.KeyboardSwitcher
+import helium314.keyboard.latin.BuildConfig
+import helium314.keyboard.latin.LabsLearning
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
@@ -207,7 +209,11 @@ fun createCorrectionSettings(context: Context) = listOf(
             ConfirmationDialog(
                 onDismissRequest = { showConfirmDialog = false },
                 onConfirmed = {
-                    prefs.edit { putBoolean(setting.key, false) }
+                    prefs.edit {
+                        putBoolean(setting.key, false)
+                        if (BuildConfig.BUILD_TYPE == "labs") remove(LabsLearning.PREF)
+                    }
+                    if (BuildConfig.BUILD_TYPE == "labs") LabsLearning.clear(context)
                 },
                 content = { Text(stringResource(R.string.disable_personalized_dicts_message)) }
             )

@@ -18,6 +18,8 @@ import androidx.compose.ui.res.stringResource
 import helium314.keyboard.dictionarypack.DictionaryPackConstants
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.emoji.SupportedEmojis
+import helium314.keyboard.latin.BuildConfig
+import helium314.keyboard.latin.LabsLearning
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.FileUtils
 import helium314.keyboard.latin.database.Database
@@ -283,7 +285,10 @@ private fun restoreLauncher(onError: (String) -> Unit): ManagedActivityResultLau
 
 @Suppress("UNCHECKED_CAST") // it is checked... but whatever (except string set, because can't check for that))
 private fun settingsToJsonStream(settings: Map<String?, Any?>, out: OutputStream) {
-    val booleans = settings.filter { it.key is String && it.value is Boolean } as Map<String, Boolean>
+    val booleans = settings.filter {
+        it.key is String && it.value is Boolean &&
+            (BuildConfig.BUILD_TYPE != "labs" || it.key != LabsLearning.PREF)
+    } as Map<String, Boolean>
     val ints = settings.filter { it.key is String && it.value is Int } as Map<String, Int>
     val longs = settings.filter { it.key is String && it.value is Long } as Map<String, Long>
     val floats = settings.filter { it.key is String && it.value is Float } as Map<String, Float>
@@ -318,6 +323,8 @@ private fun readJsonLinesToSettings(list: List<String>, prefs: SharedPreferences
                 "string set settings" -> Json.decodeFromString<Map<String, Set<String>>>(i.next()).forEach { e.putStringSet(it.key, it.value) }
             }
         }
+        // A restored settings archive cannot opt this device into vocabulary storage.
+        if (BuildConfig.BUILD_TYPE == "labs") e.remove(LabsLearning.PREF)
         e.apply()
         return true
     } catch (e: Exception) {
