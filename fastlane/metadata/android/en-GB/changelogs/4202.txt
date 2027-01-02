@@ -1,0 +1,6 @@
+Release keeps the existing keyboard defaults. Labs adds:
+* Touch correction by field and separate model ranking A/B results
+* Model export, quoted originals, equal suggestion slots and five-second autocorrection undo
+* Refined dark keys, preview and trackpad motion, live glide suggestions and address layouts
+* Emoji search, bottom categories and a seven-column grid
+* Fixes for stale picks, cancelled removals, clipboard overflow and interrupted animations
